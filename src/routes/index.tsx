@@ -49,6 +49,7 @@ function Index() {
   const totals = useMemo(() => computeTotals(state, items), [state, items]);
 
   const exportPdf = async () => {
+    if (!sheetRef.current) return;
     const html2pdf = (await import("html2pdf.js")).default;
     await html2pdf()
       .set({
