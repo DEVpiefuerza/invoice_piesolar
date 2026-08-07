@@ -62,9 +62,11 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --radius: 0.375rem;
+  --brand-blue: oklch(0.45 0.13 245);
+  --brand-green: oklch(0.6 0.16 148);
+  --background: oklch(0.985 0.003 240);
+  --foreground: oklch(0.19 0.02 250);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
