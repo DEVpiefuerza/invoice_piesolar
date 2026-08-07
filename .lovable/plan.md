@@ -26,7 +26,9 @@ Draw schedule footer (60% / 40%)
 
 ## Modules
 
-**A. General Electrical** — square footage x $9.00/sq ft (state field, default CA); Romex roll checkboxes (14/2, 14/3, 12/2, 12/3, 10/2, 10/3, 6/3) each revealing a qty input at CA average roll pricing; main panel upgrade (200A solar-ready / 225A bus, $3,500 base) and 125A subpanels; 2-pole breaker tally (15A/20A/30A/50A/60A feeder at $18.24 each); trim counts for can lights $25, Title 24 dimmer/motion $35, humidity sensors $85.
+**A. General Electrical** — square footage x $9.00/sq ft (state field, default CA); Romex roll checkboxes each revealing a qty input at fixed CA retail rates — 14/2 $124, 14/3 $165, 12/2 $179, 12/3 $222, 10/2 $308, 10/3 $400 (250 LFT rolls), 6/3 $496 (125 LFT heavy circuit run); main panel upgrade (200A solar-ready / 225A bus, $3,500 base) and 125A subpanels; 2-pole breaker tally (15A/20A/30A/50A/60A feeder at $18.24 each); trim counts for can lights $25, Title 24 dimmer/motion $35, humidity sensors $85.
+
+Phase mapping for the billing grid: Phase 1 takes the 200A main panel, 125A subpanels, 1.25" PVC conduit run, and aerial service drops; Phase 2 groups Romex rolls and heavy construction box quantities; Phase 3 holds 2-pole breaker tallies, can lights, Title 24 dimmers, and humidity sensors; Phase 4 holds SunPower modules, microinverters, combiner/Envoy gateway, and racking adders; Phase 5 groups SigenStor blocks, controller/inverter stack, Sigen Gateway (LoadHub), and the programmable smart circuits.
 
 **B. SunPower PV** — module dropdown (360W / 420W), panel qty, auto kW DC = qty x watts / 1000, price per watt default $3.25; racking dropdown (comp shingle base, tile hooks +$15/mount, ground mount with editable site-development flat adder); wire path toggle attic pull vs trenching with per-foot rate x linear feet.
 
