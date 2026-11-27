@@ -1,4 +1,15 @@
-import { BREAKERS, ROLLS, type BreakerKey, type InvoiceState, type RollKey, BATTERY_BLOCK_KWH, batteryRate, money } from "@/lib/pricing";
+import {
+  BREAKERS,
+  ROLLS,
+  type BreakerKey,
+  type InvoiceState,
+  type RollKey,
+  BATTERY_BLOCK_KWH,
+  batteryRate,
+  createSolarArray,
+  money,
+  type SolarArray,
+} from "@/lib/pricing";
 import { Check, Field, GroupLabel, ModuleCard, NumberInput, Select, TextInput } from "./ui";
 
 type E = InvoiceState["electrical"];
@@ -108,13 +119,61 @@ export function ElectricalModule({ v, on }: { v: E; on: (p: Partial<E>) => void 
 }
 
 export function SolarModule({ v, on }: { v: S; on: (p: Partial<S>) => void }) {
+  const updateArray = (index: number, patch: Partial<SolarArray>) => {
+    on({ arrays: v.arrays.map((array, i) => (i === index ? { ...array, ...patch } : array)) });
+  };
+  const combinedKw = v.arrays.reduce((total, array) => total + (array.qty * Number(array.module)) / 1000, 0);
+
+  return (
+    <ModuleCard title="Module B — SunPower Photovoltaic Package" subtitle="Add separate arrays for projects using more than one panel type">
+      {v.arrays.map((array, index) => (
+        <div key={index} className="space-y-4 rounded-sm border border-border p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-bold text-[var(--brand-blue)]">Solar array {index + 1}</h4>
+              <p className="text-xs text-muted-foreground">Independent panels, pricing, racking, and wire path</p>
+            </div>
+            {v.arrays.length > 1 && (
+              <button
+                type="button"
+                aria-label={`Remove solar array ${index + 1}`}
+                onClick={() => on({ arrays: v.arrays.filter((_, i) => i !== index) })}
+                className="rounded-sm border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-secondary"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+          <SolarArrayForm v={array} on={(patch) => updateArray(index, patch)} />
+        </div>
+      ))}
+
+      {v.arrays.length > 1 && (
+        <div className="flex items-center justify-between rounded-sm bg-secondary px-3 py-2 text-sm">
+          <span className="font-semibold">Combined solar system size</span>
+          <span className="font-bold text-[var(--brand-blue)]">{combinedKw.toFixed(2)} kW DC</span>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => on({ arrays: [...v.arrays, createSolarArray()] })}
+        className="w-full rounded-sm border border-dashed border-[var(--brand-blue)] px-3 py-2 text-sm font-semibold text-[var(--brand-blue)] hover:bg-secondary"
+      >
+        + Add another solar module
+      </button>
+    </ModuleCard>
+  );
+}
+
+function SolarArrayForm({ v, on }: { v: SolarArray; on: (p: Partial<SolarArray>) => void }) {
   const watts = Number(v.module);
   const kw = (v.qty * watts) / 1000;
   return (
-    <ModuleCard title="Module B — SunPower Photovoltaic Package" subtitle="Module selection, price-per-watt engine, racking and wire pathway">
+    <>
       <div className="grid gap-4 sm:grid-cols-4">
         <Field label="Panel model">
-          <Select value={v.module} onChange={(e) => on({ module: e.target.value as S["module"] })}>
+          <Select value={v.module} onChange={(e) => on({ module: e.target.value as SolarArray["module"] })}>
             <option value="360">SunPower 360W Module</option>
             <option value="420">SunPower 420W Module</option>
           </Select>
@@ -136,7 +195,7 @@ export function SolarModule({ v, on }: { v: S; on: (p: Partial<S>) => void }) {
         <GroupLabel>Structural & pathway adders</GroupLabel>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Racking type">
-            <Select value={v.racking} onChange={(e) => on({ racking: e.target.value as S["racking"] })}>
+            <Select value={v.racking} onChange={(e) => on({ racking: e.target.value as SolarArray["racking"] })}>
               <option value="comp">Composition shingle roof mounts</option>
               <option value="tile">Tile roof replacement hooks (+$15/mount)</option>
               <option value="ground">Engineered ground mount array frame</option>
@@ -153,7 +212,7 @@ export function SolarModule({ v, on }: { v: S; on: (p: Partial<S>) => void }) {
             </Field>
           )}
           <Field label="Wire management path">
-            <Select value={v.wirePath} onChange={(e) => on({ wirePath: e.target.value as S["wirePath"] })}>
+            <Select value={v.wirePath} onChange={(e) => on({ wirePath: e.target.value as SolarArray["wirePath"] })}>
               <option value="attic">Attic wire pull (per foot)</option>
               <option value="trench">Exterior underground trenching (per foot)</option>
             </Select>
@@ -166,7 +225,7 @@ export function SolarModule({ v, on }: { v: S; on: (p: Partial<S>) => void }) {
           </Field>
         </div>
       </div>
-    </ModuleCard>
+    </>
   );
 }
 

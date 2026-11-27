@@ -35,6 +35,20 @@ export type Phase = (typeof PHASES)[number];
 
 export type LineItem = { phase: Phase; qty: number; description: string; unit: number };
 
+export type SolarArray = {
+  module: "360" | "420";
+  qty: number;
+  pricePerWatt: number;
+  racking: "comp" | "tile" | "ground";
+  tileMounts: number;
+  groundAdder: number;
+  wirePath: "attic" | "trench";
+  wireFeet: number;
+  wireRate: number;
+};
+
+export type SolarState = { arrays: SolarArray[] };
+
 export type InvoiceState = {
   meta: { invoiceId: string; date: string; title: string };
   client: { name: string; siteAddress: string; billingAddress: string; phone: string; email: string };
@@ -59,17 +73,7 @@ export type InvoiceState = {
     dimmers: number;
     humidity: number;
   };
-  solar: {
-    module: "360" | "420";
-    qty: number;
-    pricePerWatt: number;
-    racking: "comp" | "tile" | "ground";
-    tileMounts: number;
-    groundAdder: number;
-    wirePath: "attic" | "trench";
-    wireFeet: number;
-    wireRate: number;
-  };
+  solar: SolarState;
   battery: {
     blocks: number;
     controllerCost: number;
@@ -86,6 +90,35 @@ export const emptyRolls = () =>
 
 export const newInvoiceId = () =>
   `PIE-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+export const createSolarArray = (overrides: Partial<SolarArray> = {}): SolarArray => ({
+  module: "420",
+  qty: 0,
+  pricePerWatt: 3.25,
+  racking: "comp",
+  tileMounts: 0,
+  groundAdder: 0,
+  wirePath: "attic",
+  wireFeet: 0,
+  wireRate: 1.15,
+  ...overrides,
+});
+
+export function normalizeSolarState(value: unknown): SolarState {
+  if (!value || typeof value !== "object") return { arrays: [createSolarArray()] };
+
+  const candidate = value as Partial<SolarState> & Partial<SolarArray>;
+  if (Array.isArray(candidate.arrays)) {
+    const arrays = candidate.arrays
+      .filter((array): array is SolarArray => Boolean(array && typeof array === "object"))
+      .map((array) => createSolarArray(array));
+    return { arrays: arrays.length > 0 ? arrays : [createSolarArray()] };
+  }
+
+  // Blueprints saved before multi-array support stored these fields directly on `solar`.
+  const { arrays: _arrays, ...legacyArray } = candidate;
+  return { arrays: [createSolarArray(legacyArray)] };
+}
 
 export const initialState = (): InvoiceState => ({
   meta: { invoiceId: newInvoiceId(), date: new Date().toISOString().slice(0, 10), title: "Invoice for Residential Project" },
@@ -111,17 +144,7 @@ export const initialState = (): InvoiceState => ({
     dimmers: 0,
     humidity: 0,
   },
-  solar: {
-    module: "420",
-    qty: 0,
-    pricePerWatt: 3.25,
-    racking: "comp",
-    tileMounts: 0,
-    groundAdder: 0,
-    wirePath: "attic",
-    wireFeet: 0,
-    wireRate: 1.15,
-  },
+  solar: { arrays: [createSolarArray()] },
   battery: {
     blocks: 0,
     controllerCost: 2674.13,
@@ -162,21 +185,25 @@ export function buildLineItems(s: InvoiceState): LineItem[] {
   }
 
   if (s.active.solar) {
-    const p = s.solar;
-    const watts = Number(p.module);
-    if (p.qty > 0) {
-      push(
-        PHASES[3],
-        p.qty,
-        `SunPower ${watts}W DC Module — turnkey PV system @ $${p.pricePerWatt.toFixed(2)}/W (${((p.qty * watts) / 1000).toFixed(2)} kW DC)`,
-        watts * p.pricePerWatt,
-      );
-      if (p.racking === "comp") push(PHASES[3], 1, "Composition shingle roof mounts and railing", 0);
-      if (p.racking === "tile") push(PHASES[3], p.tileMounts, "Tile roof replacement hook adder", 15);
-      if (p.racking === "ground") push(PHASES[3], 1, "Engineered ground mount array frame & site development", p.groundAdder);
-      if (p.wirePath === "attic") push(PHASES[3], p.wireFeet, "Attic wire pull (per foot)", p.wireRate);
-      else push(PHASES[3], p.wireFeet, "Exterior underground trenching (per foot)", p.wireRate);
-    }
+    s.solar.arrays.forEach((p, index) => {
+      const watts = Number(p.module);
+      const prefix = s.solar.arrays.length > 1 ? `PV Array ${index + 1} — ` : "";
+      if (p.qty > 0) {
+        push(
+          PHASES[3],
+          p.qty,
+          `${prefix}SunPower ${watts}W DC Module — turnkey PV system @ $${p.pricePerWatt.toFixed(2)}/W (${((p.qty * watts) / 1000).toFixed(2)} kW DC)`,
+          watts * p.pricePerWatt,
+        );
+        if (p.racking === "comp") push(PHASES[3], 1, `${prefix}Composition shingle roof mounts and railing`, 0);
+        if (p.racking === "tile") push(PHASES[3], p.tileMounts, `${prefix}Tile roof replacement hook adder`, 15);
+        if (p.racking === "ground") {
+          push(PHASES[3], 1, `${prefix}Engineered ground mount array frame & site development`, p.groundAdder);
+        }
+        if (p.wirePath === "attic") push(PHASES[3], p.wireFeet, `${prefix}Attic wire pull (per foot)`, p.wireRate);
+        else push(PHASES[3], p.wireFeet, `${prefix}Exterior underground trenching (per foot)`, p.wireRate);
+      }
+    });
   }
 
   if (s.active.battery) {

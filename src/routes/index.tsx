@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildLineItems,
   computeTotals,
   initialState,
   money,
   newInvoiceId,
+  normalizeSolarState,
   type InvoiceState,
 } from "@/lib/pricing";
 import { BatteryModule, ElectricalModule, SolarModule } from "@/components/invoice/Modules";
@@ -34,10 +35,28 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+const HYDRATION_INVOICE_ID = "PIE-NEW";
+
+function hydrationSafeState(): InvoiceState {
+  const state = initialState();
+  return { ...state, meta: { ...state.meta, invoiceId: HYDRATION_INVOICE_ID, date: "" } };
+}
+
 function Index() {
-  const [state, setState] = useState<InvoiceState>(initialState);
+  const [state, setState] = useState<InvoiceState>(hydrationSafeState);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    setState((current) => ({
+      ...current,
+      meta: {
+        ...current.meta,
+        invoiceId: current.meta.invoiceId === HYDRATION_INVOICE_ID ? newInvoiceId() : current.meta.invoiceId,
+        date: current.meta.date || new Date().toISOString().slice(0, 10),
+      },
+    }));
+  }, []);
 
   const patch = useCallback(
     <K extends keyof InvoiceState>(key: K, value: Partial<InvoiceState[K]>) =>
@@ -49,18 +68,32 @@ function Index() {
   const totals = useMemo(() => computeTotals(state, items), [state, items]);
 
   const exportPdf = async () => {
-    if (!sheetRef.current) return;
-    const html2pdf = (await import("html2pdf.js")).default;
-    await html2pdf()
-      .set({
-        margin: 0.4,
-        filename: `${state.meta.invoiceId}-${state.client.name || "PIE-Solar"}.pdf`,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
-      })
-      .from(sheetRef.current)
-      .save();
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
+    const canvas = await html2canvas(sheet, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: getComputedStyle(sheet).backgroundColor,
+    });
+    const pdf = new jsPDF({ unit: "in", format: "letter", orientation: "portrait", compress: true });
+    const margin = 0.4;
+    const imageWidth = pdf.internal.pageSize.getWidth() - margin * 2;
+    const printableHeight = pdf.internal.pageSize.getHeight() - margin * 2;
+    const imageHeight = (canvas.height * imageWidth) / canvas.width;
+    const image = canvas.toDataURL("image/jpeg", 0.98);
+
+    let remainingHeight = imageHeight;
+    let y = margin;
+    pdf.addImage(image, "JPEG", margin, y, imageWidth, imageHeight, undefined, "FAST");
+    remainingHeight -= printableHeight;
+    while (remainingHeight > 0) {
+      y = margin - (imageHeight - remainingHeight);
+      pdf.addPage();
+      pdf.addImage(image, "JPEG", margin, y, imageWidth, imageHeight, undefined, "FAST");
+      remainingHeight -= printableHeight;
+    }
+    pdf.save(`${state.meta.invoiceId}-${state.client.name || "PIE-Solar"}.pdf`);
   };
 
   const saveBlueprint = () => {
@@ -77,8 +110,8 @@ function Index() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result));
-        setState({ ...initialState(), ...parsed });
+        const parsed = JSON.parse(String(reader.result)) as Partial<InvoiceState>;
+        setState({ ...initialState(), ...parsed, solar: normalizeSolarState(parsed.solar) });
       } catch {
         alert("That file is not a valid PIE Solar blueprint.");
       }

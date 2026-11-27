@@ -13,11 +13,11 @@ export function InvoiceSheet({
   const used = PHASES.filter((p) => items.some((i) => i.phase === p));
   return (
     <div className="bg-card p-10 text-foreground" id="invoice-sheet">
-      <div className="flex items-start justify-between gap-6 border-b-4 border-[var(--brand-blue)] pb-5">
-        <div className="flex items-start gap-4">
-          <Logo className="size-16 shrink-0" />
-          <div>
-            <p className="text-2xl font-black tracking-tight text-[var(--brand-blue)]">PIE SOLAR, LLC</p>
+      <div className="flex flex-wrap items-start justify-between gap-6 border-b-4 border-[var(--brand-blue)] pb-5">
+        <div className="flex items-start gap-5">
+          <Logo className="w-44 shrink-0" />
+          <div className="pt-2">
+            <p className="text-lg font-black tracking-tight text-[var(--brand-blue)]">PIE SOLAR, LLC</p>
             <p className="text-sm leading-5 text-muted-foreground">
               4612 S Mooney Blvd #322, Visalia, CA 93277
               <br />
