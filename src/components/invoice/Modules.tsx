@@ -215,12 +215,13 @@ function SolarArrayForm({ v, on }: { v: SolarArray; on: (p: Partial<SolarArray>)
             <Select value={v.wirePath} onChange={(e) => on({ wirePath: e.target.value as SolarArray["wirePath"] })}>
               <option value="attic">Attic wire pull (per foot)</option>
               <option value="trench">Exterior underground trenching (per foot)</option>
+              <option value="emt">Exterior EMT conduit (per foot)</option>
             </Select>
           </Field>
           <Field label="Linear distance (feet)">
             <NumberInput value={v.wireFeet} onChange={(n) => on({ wireFeet: n })} />
           </Field>
-          <Field label={v.wirePath === "trench" ? "Trenching cost per foot ($)" : "Wire pull cost per foot ($)"}>
+          <Field label={v.wirePath === "emt" ? "EMT conduit cost per foot ($)" : v.wirePath === "trench" ? "Trenching cost per foot ($)" : "Wire pull cost per foot ($)"}>
             <NumberInput value={v.wireRate} step={0.05} onChange={(n) => on({ wireRate: n })} />
           </Field>
         </div>

@@ -42,7 +42,7 @@ export type SolarArray = {
   racking: "comp" | "tile" | "ground";
   tileMounts: number;
   groundAdder: number;
-  wirePath: "attic" | "trench";
+  wirePath: "attic" | "trench" | "emt";
   wireFeet: number;
   wireRate: number;
 };
@@ -50,7 +50,7 @@ export type SolarArray = {
 export type SolarState = { arrays: SolarArray[] };
 
 export type InvoiceState = {
-  meta: { invoiceId: string; date: string; title: string };
+  meta: { invoiceId: string; date: string; title: string; documentType: "Quote" | "Invoice" };
   client: { name: string; siteAddress: string; billingAddress: string; phone: string; email: string };
   active: { electrical: boolean; solar: boolean; battery: boolean };
   electrical: {
@@ -120,8 +120,23 @@ export function normalizeSolarState(value: unknown): SolarState {
   return { arrays: [createSolarArray(legacyArray)] };
 }
 
+export function normalizeInvoiceMeta(meta: Partial<InvoiceState["meta"]> = {}): InvoiceState["meta"] {
+  const documentType = meta.documentType === "Quote" ? "Quote" : "Invoice";
+  return {
+    invoiceId: meta.invoiceId ?? newInvoiceId(),
+    date: meta.date ?? new Date().toISOString().slice(0, 10),
+    title: meta.title ?? `${documentType} for Residential Project`,
+    documentType,
+  };
+}
+
+export function changeDocumentType(meta: InvoiceState["meta"], documentType: InvoiceState["meta"]["documentType"]) {
+  const isDefaultTitle = meta.title === `${meta.documentType} for Residential Project`;
+  return { ...meta, documentType, title: isDefaultTitle ? `${documentType} for Residential Project` : meta.title };
+}
+
 export const initialState = (): InvoiceState => ({
-  meta: { invoiceId: newInvoiceId(), date: new Date().toISOString().slice(0, 10), title: "Invoice for Residential Project" },
+  meta: normalizeInvoiceMeta(),
   client: { name: "", siteAddress: "", billingAddress: "", phone: "", email: "" },
   active: { electrical: false, solar: false, battery: false },
   electrical: {
@@ -201,6 +216,7 @@ export function buildLineItems(s: InvoiceState): LineItem[] {
           push(PHASES[3], 1, `${prefix}Engineered ground mount array frame & site development`, p.groundAdder);
         }
         if (p.wirePath === "attic") push(PHASES[3], p.wireFeet, `${prefix}Attic wire pull (per foot)`, p.wireRate);
+        else if (p.wirePath === "emt") push(PHASES[3], p.wireFeet, `${prefix}Exterior EMT conduit (per foot)`, p.wireRate);
         else push(PHASES[3], p.wireFeet, `${prefix}Exterior underground trenching (per foot)`, p.wireRate);
       }
     });

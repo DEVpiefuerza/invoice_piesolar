@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLineItems,
+  changeDocumentType,
   computeTotals,
   createSolarArray,
   initialState,
   normalizeSolarState,
+  normalizeInvoiceMeta,
 } from "../src/lib/pricing";
 
 describe("multiple Module B solar arrays", () => {
@@ -54,5 +56,41 @@ describe("multiple Module B solar arrays", () => {
 
     expect(solar.arrays).toHaveLength(1);
     expect(solar.arrays[0]).toMatchObject({ module: "360", qty: 12, pricePerWatt: 3.1, wireFeet: 30 });
+  });
+});
+
+describe("Quote and Invoice documents", () => {
+  it("switches type without changing the document ID or custom project title", () => {
+    const meta = { ...initialState().meta, invoiceId: "PIE-2026-1234", title: "Mixed solar project" };
+    const quote = changeDocumentType(meta, "Quote");
+    expect(quote.documentType).toBe("Quote");
+    expect(quote.invoiceId).toBe("PIE-2026-1234");
+    expect(quote.title).toBe("Mixed solar project");
+    expect(changeDocumentType(quote, "Invoice").documentType).toBe("Invoice");
+  });
+
+  it("restores saved quotes and treats older blueprints as invoices", () => {
+    expect(normalizeInvoiceMeta({ documentType: "Quote" }).documentType).toBe("Quote");
+    expect(normalizeInvoiceMeta({ invoiceId: "PIE-2026-4321" })).toMatchObject({
+      documentType: "Invoice", invoiceId: "PIE-2026-4321",
+    });
+  });
+});
+
+describe("exterior EMT conduit", () => {
+  it("prices EMT by linear feet independently on each array", () => {
+    const state = initialState();
+    state.active.solar = true;
+    state.solar.arrays = [
+      createSolarArray({ qty: 10, wirePath: "emt", wireFeet: 40, wireRate: 8 }),
+      createSolarArray({ qty: 5, wirePath: "emt", wireFeet: 25, wireRate: 6 }),
+    ];
+    const items = buildLineItems(state);
+    const conduit = items.filter((item) => item.description.includes("EMT conduit"));
+    expect(conduit).toHaveLength(2);
+    expect(conduit.map((item) => item.qty * item.unit)).toEqual([320, 150]);
+    expect(conduit.every((item) => item.phase.startsWith("PHASE 4:"))).toBe(true);
+    expect(computeTotals(state, items).total).toBe(20945);
+    expect(normalizeSolarState(JSON.parse(JSON.stringify(state.solar))).arrays[0]?.wirePath).toBe("emt");
   });
 });

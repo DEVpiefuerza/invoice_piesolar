@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep document type in invoice metadata and normalize loaded metadata so older blueprints remain invoices.
+- Model solar wire paths per array and derive pathway line items from its editable distance and rate so mixed arrays remain independently priced.

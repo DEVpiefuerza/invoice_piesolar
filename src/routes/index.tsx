@@ -2,16 +2,19 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildLineItems,
+  changeDocumentType,
   computeTotals,
   initialState,
   money,
   newInvoiceId,
   normalizeSolarState,
+  normalizeInvoiceMeta,
   type InvoiceState,
 } from "@/lib/pricing";
 import { BatteryModule, ElectricalModule, SolarModule } from "@/components/invoice/Modules";
 import { InvoiceSheet } from "@/components/invoice/InvoiceSheet";
 import { Check, Field, NumberInput, TextInput } from "@/components/invoice/ui";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -46,6 +49,7 @@ function Index() {
   const [state, setState] = useState<InvoiceState>(hydrationSafeState);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
+  const documentType = state.meta.documentType;
 
   useEffect(() => {
     setState((current) => ({
@@ -93,7 +97,7 @@ function Index() {
       pdf.addImage(image, "JPEG", margin, y, imageWidth, imageHeight, undefined, "FAST");
       remainingHeight -= printableHeight;
     }
-    pdf.save(`${state.meta.invoiceId}-${state.client.name || "PIE-Solar"}.pdf`);
+    pdf.save(`${documentType}-${state.meta.invoiceId}-${state.client.name || "PIE-Solar"}.pdf`);
   };
 
   const saveBlueprint = () => {
@@ -111,7 +115,7 @@ function Index() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as Partial<InvoiceState>;
-        setState({ ...initialState(), ...parsed, solar: normalizeSolarState(parsed.solar) });
+        setState({ ...initialState(), ...parsed, meta: normalizeInvoiceMeta(parsed.meta), solar: normalizeSolarState(parsed.solar) });
       } catch {
         alert("That file is not a valid PIE Solar blueprint.");
       }
@@ -134,7 +138,7 @@ function Index() {
               onClick={exportPdf}
               className="rounded-sm bg-[var(--brand-blue)] px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
             >
-              Export Clean Invoice PDF
+              Export Clean {documentType} PDF
             </button>
             <button
               onClick={saveBlueprint}
@@ -165,14 +169,32 @@ function Index() {
         </label>
 
         {/* Tracking + client */}
+        <div className="no-print flex items-center gap-3">
+          <span className="text-xs font-semibold uppercase text-muted-foreground">Document type</span>
+          <div role="group" aria-label="Document type" className="inline-flex gap-1 rounded-sm border border-border bg-card p-1">
+            {(["Quote", "Invoice"] as const).map((type) => (
+              <Button
+                key={type}
+                type="button"
+                size="sm"
+                variant={documentType === type ? "default" : "ghost"}
+                aria-pressed={documentType === type}
+                onClick={() => patch("meta", changeDocumentType(state.meta, type))}
+                className="w-24 rounded-sm"
+              >
+                {type}
+              </Button>
+            ))}
+          </div>
+        </div>
         <section className="no-print grid gap-4 rounded-sm border border-border bg-card p-4 sm:grid-cols-3">
-          <Field label="Invoice title">
+          <Field label={`${documentType} title`}>
             <TextInput value={state.meta.title} onChange={(e) => patch("meta", { title: e.target.value })} />
           </Field>
           <Field label="Date">
             <TextInput type="date" value={state.meta.date} onChange={(e) => patch("meta", { date: e.target.value })} />
           </Field>
-          <Field label="Invoice ID">
+          <Field label={`${documentType} ID`}>
             <div className="flex gap-2">
               <TextInput value={state.meta.invoiceId} onChange={(e) => patch("meta", { invoiceId: e.target.value })} />
               <button

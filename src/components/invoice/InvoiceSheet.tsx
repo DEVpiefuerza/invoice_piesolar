@@ -26,7 +26,7 @@ export function InvoiceSheet({
           </div>
         </div>
         <div className="text-right">
-          <p className="text-lg font-bold">INVOICE #{state.meta.invoiceId}</p>
+           <p className="text-lg font-bold">{state.meta.documentType.toUpperCase()} #{state.meta.invoiceId}</p>
           <p className="text-sm text-muted-foreground">DATE: {state.meta.date}</p>
           <p className="mt-1 max-w-[16rem] text-sm font-medium">{state.meta.title}</p>
         </div>
@@ -34,7 +34,7 @@ export function InvoiceSheet({
 
       <div className="mt-5 grid gap-6 sm:grid-cols-2">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-[var(--brand-green)]">Invoice For</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-[var(--brand-green)]">{state.meta.documentType} For</p>
           <p className="text-base font-semibold">{state.client.name || "—"}</p>
           <p className="whitespace-pre-line text-sm text-muted-foreground">{state.client.siteAddress}</p>
           <p className="text-sm text-muted-foreground">{state.client.phone}</p>
@@ -104,7 +104,7 @@ export function InvoiceSheet({
       )}
 
       <div className="mt-8 border-t border-border pt-4 text-center text-xs text-muted-foreground">
-        <p>Questions concerning this invoice: Joseph Salazar · 559-797-6935 · joseph@piesolar.com</p>
+        <p>Questions concerning this {state.meta.documentType.toLowerCase()}: Joseph Salazar · 559-797-6935 · joseph@piesolar.com</p>
         <p className="mt-1 font-semibold tracking-widest text-[var(--brand-blue)]">THANK YOU FOR YOUR BUSINESS!</p>
       </div>
     </div>
