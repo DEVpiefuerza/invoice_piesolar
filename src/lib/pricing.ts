@@ -22,8 +22,26 @@ export const BREAKERS: Record<BreakerKey, string> = {
 
 export const BATTERY_BLOCK_KWH = 9.04;
 export const V2X_EVDC_PRICE = 3618.82;
-export const batteryRate = (blocks: number) =>
-  blocks <= 1 ? 1200 : blocks === 2 ? 1100 : blocks === 3 ? 1000 : blocks === 4 ? 900 : 800;
+
+// Tier index: 0 → 1 block, 1 → 2 blocks, 2 → 3 blocks, 3 → 4 blocks, 4 → 5+ blocks.
+export const BATTERY_TIER_RATES = [1200, 1100, 1000, 900, 800];
+export const BATTERY_TIER_LABELS = [
+  "1 block — 9.04 kWh",
+  "2 blocks — 18.08 kWh",
+  "3 blocks — 27.12 kWh",
+  "4 blocks — 36.16 kWh",
+  "5+ blocks — 45.20 kWh",
+];
+
+export const batteryTierIndex = (blocks: number) =>
+  blocks <= 1 ? 0 : blocks === 2 ? 1 : blocks === 3 ? 2 : blocks === 4 ? 3 : 4;
+
+export const batteryRate = (blocks: number, rates: number[] = BATTERY_TIER_RATES) => {
+  const index = batteryTierIndex(blocks);
+  const fallback = BATTERY_TIER_RATES[index] ?? 800; // index is always 0–4
+  const rate = Array.isArray(rates) ? rates[index] : undefined;
+  return typeof rate === "number" && Number.isFinite(rate) && rate > 0 ? rate : fallback;
+};
 
 export const PHASES = [
   "PHASE 1: INDUSTRIAL DISTRIBUTION INFRASTRUCTURE & MAIN GEAR",
@@ -78,6 +96,7 @@ export type InvoiceState = {
   battery: {
     blocks: number;
     v2xEvdc: boolean;
+    tierRates: number[];
     controllerCost: number;
     gatewayCost: number;
     criticalPanel: boolean;
@@ -132,6 +151,25 @@ export function normalizeInvoiceMeta(meta: Partial<InvoiceState["meta"]> = {}): 
   };
 }
 
+export function normalizeBatteryState(value: unknown): InvoiceState["battery"] {
+  const defaults = initialState().battery;
+  const candidate = (value && typeof value === "object" ? value : {}) as Partial<InvoiceState["battery"]>;
+  const rates = Array.isArray(candidate.tierRates) ? candidate.tierRates : [];
+  const relays = Array.isArray(candidate.relays)
+    ? candidate.relays.map((r) => ({ label: r?.label ?? "", cost: Number(r?.cost) || 0 }))
+    : defaults.relays;
+
+  return {
+    ...defaults,
+    ...candidate,
+    relays,
+    tierRates: BATTERY_TIER_RATES.map((fallback, index) => {
+      const rate = rates[index];
+      return typeof rate === "number" && Number.isFinite(rate) && rate > 0 ? rate : fallback;
+    }),
+  };
+}
+
 export function changeDocumentType(meta: InvoiceState["meta"], documentType: InvoiceState["meta"]["documentType"]) {
   const isDefaultTitle = meta.title === `${meta.documentType} for Residential Project`;
   return { ...meta, documentType, title: isDefaultTitle ? `${documentType} for Residential Project` : meta.title };
@@ -165,6 +203,7 @@ export const initialState = (): InvoiceState => ({
   battery: {
     blocks: 0,
     v2xEvdc: false,
+    tierRates: [...BATTERY_TIER_RATES],
     controllerCost: 2674.13,
     gatewayCost: 1391.26,
     criticalPanel: false,
@@ -230,7 +269,7 @@ export function buildLineItems(s: InvoiceState): LineItem[] {
     if (b.v2xEvdc) push(PHASES[4], 1, "V2X EVDC Module", V2X_EVDC_PRICE);
     if (b.blocks > 0) {
       const kwh = b.blocks * BATTERY_BLOCK_KWH;
-      const rate = batteryRate(b.blocks);
+      const rate = batteryRate(b.blocks, b.tierRates);
       push(
         PHASES[4],
         b.blocks,

@@ -5,8 +5,11 @@ import {
   type InvoiceState,
   type RollKey,
   BATTERY_BLOCK_KWH,
+  BATTERY_TIER_LABELS,
+  BATTERY_TIER_RATES,
   V2X_EVDC_PRICE,
   batteryRate,
+  batteryTierIndex,
   createSolarArray,
   money,
   type SolarArray,
@@ -233,7 +236,10 @@ function SolarArrayForm({ v, on }: { v: SolarArray; on: (p: Partial<SolarArray>)
 
 export function BatteryModule({ v, on }: { v: B; on: (p: Partial<B>) => void }) {
   const kwh = v.blocks * BATTERY_BLOCK_KWH;
-  const rate = batteryRate(v.blocks);
+  const tier = batteryTierIndex(v.blocks);
+  const rate = batteryRate(v.blocks, v.tierRates);
+  const setTierRate = (index: number, value: number) =>
+    on({ tierRates: v.tierRates.map((r, i) => (i === index ? value : r)) });
   return (
     <ModuleCard title="Module C — SigEnergy Energy Storage" subtitle="9.04 kWh modular blocks, sliding tier pricing, LoadHub automation">
       <div className="grid gap-4 sm:grid-cols-4">
@@ -261,16 +267,42 @@ export function BatteryModule({ v, on }: { v: B; on: (p: Partial<B>) => void }) 
             {kwh.toFixed(2)} kWh
           </div>
         </Field>
-        <Field label="Tier rate">
-          <div className="rounded-sm border border-border bg-secondary px-2.5 py-1.5 text-sm font-semibold">
-            {v.blocks > 0 ? `$${rate}/kWh` : "—"}
-          </div>
+        <Field label="Tier rate ($/kWh)">
+          <NumberInput value={v.tierRates[tier] ?? rate} step={25} onChange={(n) => setTierRate(tier, n)} />
         </Field>
         <Field label="Gross module cost">
           <div className="rounded-sm border border-border bg-secondary px-2.5 py-1.5 text-sm font-semibold">
             {money(kwh * rate)}
           </div>
         </Field>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-end justify-between gap-3">
+          <GroupLabel>Sliding tier rate scale ($/kWh)</GroupLabel>
+          <button
+            type="button"
+            onClick={() => on({ tierRates: [...BATTERY_TIER_RATES] })}
+            className="shrink-0 rounded-sm border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-secondary"
+          >
+            Reset to default scale
+          </button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-5">
+          {BATTERY_TIER_RATES.map((fallback, index) => (
+            <Field key={index} label={BATTERY_TIER_LABELS[index] ?? `${index + 1} blocks`}>
+              <NumberInput
+                value={v.tierRates[index] ?? fallback}
+                step={25}
+                onChange={(n) => setTierRate(index, n)}
+                className={index === tier ? "border-[var(--brand-blue)] font-bold" : ""}
+              />
+            </Field>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Each tier prices that block count only; the highlighted tier is the one applied to this project.
+        </p>
       </div>
 
       <div className="space-y-2">

@@ -12,3 +12,4 @@
 - Keep document type in invoice metadata and normalize loaded metadata so older blueprints remain invoices.
 - Model solar wire paths per array and derive pathway line items from its editable distance and rate so mixed arrays remain independently priced.
 - Merge loaded battery blueprint fields over initial battery defaults so newly added options remain off for older files.
+- Keep battery per-kWh tier rates editable per project, defaulting to the published scale, and normalize loaded battery blueprints so older files fall back to that scale.

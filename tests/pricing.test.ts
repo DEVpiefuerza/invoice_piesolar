@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  BATTERY_TIER_RATES,
+  batteryRate,
   buildLineItems,
   changeDocumentType,
   computeTotals,
   createSolarArray,
   initialState,
+  normalizeBatteryState,
   normalizeSolarState,
   normalizeInvoiceMeta,
 } from "../src/lib/pricing";
@@ -119,5 +122,46 @@ describe("exterior EMT conduit", () => {
     expect(conduit.every((item) => item.phase.startsWith("PHASE 4:"))).toBe(true);
     expect(computeTotals(state, items).total).toBe(20945);
     expect(normalizeSolarState(JSON.parse(JSON.stringify(state.solar))).arrays[0]?.wirePath).toBe("emt");
+  });
+});
+
+describe("editable battery tier rates", () => {
+  const batteryRow = (state: ReturnType<typeof initialState>) =>
+    buildLineItems(state).find((item) => item.description.includes("SigEnergy 9.04 kWh Battery Module"));
+
+  it("bills the published scale until a tier rate is edited", () => {
+    const state = initialState();
+    state.active.battery = true;
+    state.battery.blocks = 2;
+    expect(batteryRate(2, state.battery.tierRates)).toBe(1100);
+    expect(batteryRow(state)).toMatchObject({ qty: 2 });
+    expect(batteryRow(state)?.unit).toBeCloseTo(9944, 6);
+
+    state.battery.tierRates = state.battery.tierRates.map((r, i) => (i === 1 ? 975 : r));
+    expect(batteryRate(2, state.battery.tierRates)).toBe(975);
+    expect(batteryRow(state)?.unit).toBeCloseTo(8814, 6);
+    expect(batteryRow(state)?.description).toContain("@ $975/kWh");
+  });
+
+  it("changes only the edited tier", () => {
+    const state = initialState();
+    state.active.battery = true;
+    state.battery.tierRates = state.battery.tierRates.map((r, i) => (i === 4 ? 750 : r));
+    state.battery.blocks = 6;
+    expect(batteryRow(state)).toMatchObject({ qty: 6 });
+    expect(batteryRow(state)?.unit).toBeCloseTo(6780, 6);
+    state.battery.blocks = 3;
+    expect(batteryRow(state)?.unit).toBeCloseTo(9040, 6);
+  });
+
+  it("keeps the default scale for older blueprints and restores saved rates", () => {
+    expect(normalizeBatteryState({ blocks: 3 }).tierRates).toEqual(BATTERY_TIER_RATES);
+    expect(normalizeBatteryState(null).tierRates).toEqual(BATTERY_TIER_RATES);
+    expect(normalizeBatteryState({ tierRates: "nope" }).tierRates).toEqual(BATTERY_TIER_RATES);
+    expect(normalizeBatteryState({ tierRates: [1250, 1150] }).tierRates).toEqual([1250, 1150, 1000, 900, 800]);
+
+    const saved = initialState();
+    saved.battery.tierRates = saved.battery.tierRates.map((r, i) => (i === 0 ? 1350 : r));
+    expect(normalizeBatteryState(JSON.parse(JSON.stringify(saved.battery))).tierRates[0]).toBe(1350);
   });
 });
