@@ -36,14 +36,14 @@ export function InvoiceSheet({
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[var(--brand-green)]">{state.meta.documentType} For</p>
           <p className="text-base font-semibold">{state.client.name || "—"}</p>
-          <p className="whitespace-pre-line text-sm text-muted-foreground">{state.client.siteAddress}</p>
+          <p className="whitespace-pre-line text-sm text-muted-foreground">{state.client.billingAddress}</p>
           <p className="text-sm text-muted-foreground">{state.client.phone}</p>
           <p className="text-sm text-muted-foreground">{state.client.email}</p>
         </div>
-        {state.client.billingAddress && (
+        {state.client.siteAddress && (
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-[var(--brand-green)]">Billing Address</p>
-            <p className="whitespace-pre-line text-sm text-muted-foreground">{state.client.billingAddress}</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-[var(--brand-green)]">Project Address</p>
+            <p className="whitespace-pre-line text-sm text-muted-foreground">{state.client.siteAddress}</p>
           </div>
         )}
       </div>

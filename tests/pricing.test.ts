@@ -10,19 +10,29 @@ import {
 } from "../src/lib/pricing";
 
 describe("V2X EVDC battery option", () => {
-  it("adds one $3,600 module in Phase 5 only when selected and battery is active", () => {
+  it("adds one $3,618.82 module in Phase 5 only when selected and battery is active", () => {
     const state = initialState();
     state.active.battery = true;
     expect(buildLineItems(state)).toEqual([]);
     state.battery.v2xEvdc = true;
     const items = buildLineItems(state);
     expect(items).toEqual([
-      { phase: "PHASE 5: ENERGY STORAGE SYSTEM (ESS) & CRITICAL BACKUP", qty: 1, description: "V2X EVDC Module", unit: 3600 },
+      { phase: "PHASE 5: ENERGY STORAGE SYSTEM (ESS) & CRITICAL BACKUP", qty: 1, description: "V2X EVDC Module", unit: 3618.82 },
     ]);
-    expect(computeTotals(state, items).total).toBe(3600);
+    expect(computeTotals(state, items).total).toBe(3618.82);
     expect(JSON.parse(JSON.stringify(state)).battery.v2xEvdc).toBe(true);
     state.active.battery = false;
     expect(buildLineItems(state)).toEqual([]);
+  });
+});
+
+describe("LoadHub pricing", () => {
+  it("defaults the gateway to $1,391.26 and bills that exact amount", () => {
+    const state = initialState();
+    state.active.battery = true;
+    state.battery.blocks = 1;
+    expect(state.battery.gatewayCost).toBe(1391.26);
+    expect(buildLineItems(state).find((item) => item.description.includes("LoadHub"))).toMatchObject({ qty: 1, unit: 1391.26 });
   });
 });
 

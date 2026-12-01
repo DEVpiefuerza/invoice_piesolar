@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Put Project Address second in the form and invoice, shorten Email, and verify V2X $3,618.82 and LoadHub $1,391.26 pricing.
+
 - [x] Add the optional $3,600 V2X EVDC Module to Battery, including invoice pricing and blueprint restoration; verify tests and the live workflow.
 
 - [x] Add a Quote/Invoice toggle that carries through the document, PDF, and blueprint.

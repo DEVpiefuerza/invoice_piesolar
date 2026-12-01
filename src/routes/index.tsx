@@ -209,16 +209,16 @@ function Index() {
           <Field label="Customer name" className="sm:col-span-3">
             <TextInput value={state.client.name} onChange={(e) => patch("client", { name: e.target.value })} />
           </Field>
-          <Field label="Project site address">
-            <TextInput value={state.client.siteAddress} onChange={(e) => patch("client", { siteAddress: e.target.value })} />
-          </Field>
           <Field label="Billing address">
             <TextInput value={state.client.billingAddress} onChange={(e) => patch("client", { billingAddress: e.target.value })} />
+          </Field>
+          <Field label="Project Address">
+            <TextInput value={state.client.siteAddress} onChange={(e) => patch("client", { siteAddress: e.target.value })} />
           </Field>
           <Field label="Phone">
             <TextInput value={state.client.phone} onChange={(e) => patch("client", { phone: e.target.value })} />
           </Field>
-          <Field label="Email" className="sm:col-span-3">
+          <Field label="Email">
             <TextInput value={state.client.email} onChange={(e) => patch("client", { email: e.target.value })} />
           </Field>
         </section>

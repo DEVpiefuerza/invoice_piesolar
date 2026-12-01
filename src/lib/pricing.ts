@@ -21,7 +21,7 @@ export const BREAKERS: Record<BreakerKey, string> = {
 };
 
 export const BATTERY_BLOCK_KWH = 9.04;
-export const V2X_EVDC_PRICE = 3600;
+export const V2X_EVDC_PRICE = 3618.82;
 export const batteryRate = (blocks: number) =>
   blocks <= 1 ? 1200 : blocks === 2 ? 1100 : blocks === 3 ? 1000 : blocks === 4 ? 900 : 800;
 
@@ -166,7 +166,7 @@ export const initialState = (): InvoiceState => ({
     blocks: 0,
     v2xEvdc: false,
     controllerCost: 2674.13,
-    gatewayCost: 1391,
+    gatewayCost: 1391.26,
     criticalPanel: false,
     criticalPanelCost: 1580,
     relays: [],
