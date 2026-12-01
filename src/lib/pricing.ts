@@ -21,6 +21,7 @@ export const BREAKERS: Record<BreakerKey, string> = {
 };
 
 export const BATTERY_BLOCK_KWH = 9.04;
+export const V2X_EVDC_PRICE = 3600;
 export const batteryRate = (blocks: number) =>
   blocks <= 1 ? 1200 : blocks === 2 ? 1100 : blocks === 3 ? 1000 : blocks === 4 ? 900 : 800;
 
@@ -76,6 +77,7 @@ export type InvoiceState = {
   solar: SolarState;
   battery: {
     blocks: number;
+    v2xEvdc: boolean;
     controllerCost: number;
     gatewayCost: number;
     criticalPanel: boolean;
@@ -162,6 +164,7 @@ export const initialState = (): InvoiceState => ({
   solar: { arrays: [createSolarArray()] },
   battery: {
     blocks: 0,
+    v2xEvdc: false,
     controllerCost: 2674.13,
     gatewayCost: 1391,
     criticalPanel: false,
@@ -224,6 +227,7 @@ export function buildLineItems(s: InvoiceState): LineItem[] {
 
   if (s.active.battery) {
     const b = s.battery;
+    if (b.v2xEvdc) push(PHASES[4], 1, "V2X EVDC Module", V2X_EVDC_PRICE);
     if (b.blocks > 0) {
       const kwh = b.blocks * BATTERY_BLOCK_KWH;
       const rate = batteryRate(b.blocks);

@@ -115,7 +115,8 @@ function Index() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as Partial<InvoiceState>;
-        setState({ ...initialState(), ...parsed, meta: normalizeInvoiceMeta(parsed.meta), solar: normalizeSolarState(parsed.solar) });
+        const defaults = initialState();
+        setState({ ...defaults, ...parsed, battery: { ...defaults.battery, ...parsed.battery }, meta: normalizeInvoiceMeta(parsed.meta), solar: normalizeSolarState(parsed.solar) });
       } catch {
         alert("That file is not a valid PIE Solar blueprint.");
       }

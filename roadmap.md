@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Add the optional $3,600 V2X EVDC Module to Battery, including invoice pricing and blueprint restoration; verify tests and the live workflow.
+
 - [x] Add a Quote/Invoice toggle that carries through the document, PDF, and blueprint.
 - [x] Add exterior EMT conduit to each solar array’s wire path and verify its per-foot pricing.
 

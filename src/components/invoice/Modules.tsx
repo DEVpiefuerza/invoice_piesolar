@@ -5,6 +5,7 @@ import {
   type InvoiceState,
   type RollKey,
   BATTERY_BLOCK_KWH,
+  V2X_EVDC_PRICE,
   batteryRate,
   createSolarArray,
   money,
@@ -274,6 +275,11 @@ export function BatteryModule({ v, on }: { v: B; on: (p: Partial<B>) => void }) 
 
       <div className="space-y-2">
         <GroupLabel>Smart gateway infrastructure</GroupLabel>
+        <Check
+          checked={v.v2xEvdc}
+          onChange={(b) => on({ v2xEvdc: b })}
+          label={`V2X EVDC Module — ${money(V2X_EVDC_PRICE)}`}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="SigenStor Controller / Inverter ($)">
             <NumberInput value={v.controllerCost} step={50} onChange={(n) => on({ controllerCost: n })} />
