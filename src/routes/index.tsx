@@ -10,6 +10,7 @@ import {
   normalizeSolarState,
   normalizeInvoiceMeta,
   normalizeBatteryState,
+  normalizeElectricalState,
   type InvoiceState,
 } from "@/lib/pricing";
 import { BatteryModule, ElectricalModule, SolarModule } from "@/components/invoice/Modules";
@@ -117,7 +118,7 @@ function Index() {
       try {
         const parsed = JSON.parse(String(reader.result)) as Partial<InvoiceState>;
         const defaults = initialState();
-        setState({ ...defaults, ...parsed, battery: normalizeBatteryState(parsed.battery), meta: normalizeInvoiceMeta(parsed.meta), solar: normalizeSolarState(parsed.solar) });
+        setState({ ...defaults, ...parsed, battery: normalizeBatteryState(parsed.battery), electrical: normalizeElectricalState(parsed.electrical), meta: normalizeInvoiceMeta(parsed.meta), solar: normalizeSolarState(parsed.solar) });
       } catch {
         alert("That file is not a valid PIE Solar blueprint.");
       }

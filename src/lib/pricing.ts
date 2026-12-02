@@ -23,6 +23,9 @@ export const BREAKERS: Record<BreakerKey, string> = {
 export const BATTERY_BLOCK_KWH = 9.04;
 export const V2X_EVDC_PRICE = 3618.82;
 
+export const METER_COLLAR_EQUIPMENT_PRICE = 550;
+export const METER_COLLAR_CONNECTION_PRICE = 145;
+
 // Tier index: 0 → 1 block, 1 → 2 blocks, 2 → 3 blocks, 3 → 4 blocks, 4 → 5+ blocks.
 export const BATTERY_TIER_RATES = [1200, 1100, 1000, 900, 800];
 export const BATTERY_TIER_LABELS = [
@@ -87,6 +90,9 @@ export type InvoiceState = {
     serviceDropCost: number;
     boxes: number;
     boxCost: number;
+    meterCollar: boolean;
+    meterCollarEquipmentCost: number;
+    meterCollarConnectionCost: number;
     breakers: Record<BreakerKey, number>;
     canLights: number;
     dimmers: number;
@@ -151,6 +157,19 @@ export function normalizeInvoiceMeta(meta: Partial<InvoiceState["meta"]> = {}): 
   };
 }
 
+export function normalizeElectricalState(value: unknown): InvoiceState["electrical"] {
+  const defaults = initialState().electrical;
+  const candidate = (value && typeof value === "object" ? value : {}) as Partial<InvoiceState["electrical"]>;
+  const rolls = { ...defaults.rolls };
+  if (candidate.rolls && typeof candidate.rolls === "object") {
+    (Object.keys(rolls) as RollKey[]).forEach((k) => {
+      const saved = candidate.rolls?.[k];
+      if (saved && typeof saved === "object") rolls[k] = { ...rolls[k], ...saved };
+    });
+  }
+  return { ...defaults, ...candidate, rolls };
+}
+
 export function normalizeBatteryState(value: unknown): InvoiceState["battery"] {
   const defaults = initialState().battery;
   const candidate = (value && typeof value === "object" ? value : {}) as Partial<InvoiceState["battery"]>;
@@ -194,6 +213,9 @@ export const initialState = (): InvoiceState => ({
     serviceDropCost: 950,
     boxes: 0,
     boxCost: 3.25,
+    meterCollar: false,
+    meterCollarEquipmentCost: METER_COLLAR_EQUIPMENT_PRICE,
+    meterCollarConnectionCost: METER_COLLAR_CONNECTION_PRICE,
     breakers: { "15A": 0, "20A": 0, "30A": 0, "50A": 0, "60A": 0 },
     canLights: 0,
     dimmers: 0,
@@ -226,6 +248,10 @@ export function buildLineItems(s: InvoiceState): LineItem[] {
     push(PHASES[0], e.subpanels, "125A Subpanel with breakers", e.subpanelCost);
     push(PHASES[0], e.conduitFeet, '1.25" PVC conduit run (per foot)', e.conduitRate);
     push(PHASES[0], e.serviceDrops, "Aerial service drop", e.serviceDropCost);
+    if (e.meterCollar) {
+      push(PHASES[0], 1, "Meter collar program (Beta) — equipment", e.meterCollarEquipmentCost);
+      push(PHASES[0], 1, "Meter collar program (Beta) — PGE connection", e.meterCollarConnectionCost);
+    }
 
     (Object.keys(ROLLS) as RollKey[]).forEach((k) => {
       const r = e.rolls[k];

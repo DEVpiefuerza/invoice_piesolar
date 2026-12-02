@@ -7,6 +7,8 @@ import {
   BATTERY_BLOCK_KWH,
   BATTERY_TIER_LABELS,
   BATTERY_TIER_RATES,
+  METER_COLLAR_CONNECTION_PRICE,
+  METER_COLLAR_EQUIPMENT_PRICE,
   V2X_EVDC_PRICE,
   batteryRate,
   batteryTierIndex,
@@ -91,6 +93,33 @@ export function ElectricalModule({ v, on }: { v: E; on: (p: Partial<E>) => void 
             <NumberInput value={v.serviceDrops} onChange={(n) => on({ serviceDrops: n })} />
           </Field>
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <GroupLabel>Meter collar program (Beta)</GroupLabel>
+        <Check
+          checked={v.meterCollar}
+          onChange={(b) => on({ meterCollar: b })}
+          label={`Meter collar program — equipment ${money(METER_COLLAR_EQUIPMENT_PRICE)} + PGE connection ${money(METER_COLLAR_CONNECTION_PRICE)}`}
+        />
+        {v.meterCollar && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:max-w-md">
+            <Field label="Meter collar equipment ($)">
+              <NumberInput
+                value={v.meterCollarEquipmentCost}
+                step={25}
+                onChange={(n) => on({ meterCollarEquipmentCost: n })}
+              />
+            </Field>
+            <Field label="PGE connection ($)">
+              <NumberInput
+                value={v.meterCollarConnectionCost}
+                step={5}
+                onChange={(n) => on({ meterCollarConnectionCost: n })}
+              />
+            </Field>
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">

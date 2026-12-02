@@ -9,7 +9,9 @@ import {
   initialState,
   normalizeBatteryState,
   normalizeSolarState,
+  normalizeElectricalState,
   normalizeInvoiceMeta,
+  PHASES,
 } from "../src/lib/pricing";
 
 describe("V2X EVDC battery option", () => {
@@ -104,6 +106,51 @@ describe("Quote and Invoice documents", () => {
     expect(normalizeInvoiceMeta({ invoiceId: "PIE-2026-4321" })).toMatchObject({
       documentType: "Invoice", invoiceId: "PIE-2026-4321",
     });
+  });
+});
+
+describe("Meter collar program (Beta)", () => {
+  const collarRows = (state: ReturnType<typeof initialState>) =>
+    buildLineItems(state).filter((item) => item.description.includes("Meter collar program"));
+
+  it("adds $550 equipment and $145 PGE connection in Phase 1 only when selected", () => {
+    const state = initialState();
+    state.active.electrical = true;
+    expect(buildLineItems(state)).toEqual([]);
+    state.electrical.meterCollar = true;
+    expect(collarRows(state)).toEqual([
+      { phase: PHASES[0], qty: 1, description: "Meter collar program (Beta) — equipment", unit: 550 },
+      { phase: PHASES[0], qty: 1, description: "Meter collar program (Beta) — PGE connection", unit: 145 },
+    ]);
+    expect(computeTotals(state, collarRows(state)).total).toBe(695);
+    state.active.electrical = false;
+    expect(buildLineItems(state)).toEqual([]);
+  });
+
+  it("keeps both costs editable per project", () => {
+    const state = initialState();
+    state.active.electrical = true;
+    state.electrical.meterCollar = true;
+    state.electrical.meterCollarEquipmentCost = 625;
+    state.electrical.meterCollarConnectionCost = 160;
+    expect(collarRows(state).map((item) => item.unit)).toEqual([625, 160]);
+    expect(computeTotals(state, buildLineItems(state)).total).toBe(785);
+  });
+
+  it("stays off with published costs for older blueprints and restores saved values", () => {
+    const legacy = normalizeElectricalState({ sqft: 1200, rolls: { "14/2": { on: true, qty: 3 } } });
+    expect(legacy.meterCollar).toBe(false);
+    expect(legacy.meterCollarEquipmentCost).toBe(550);
+    expect(legacy.meterCollarConnectionCost).toBe(145);
+    expect(legacy.rolls["14/2"]).toEqual({ on: true, qty: 3 });
+    expect(normalizeElectricalState(null).meterCollar).toBe(false);
+
+    const saved = initialState();
+    saved.electrical.meterCollar = true;
+    saved.electrical.meterCollarConnectionCost = 150;
+    const reloaded = normalizeElectricalState(JSON.parse(JSON.stringify(saved.electrical)));
+    expect(reloaded.meterCollar).toBe(true);
+    expect(reloaded.meterCollarConnectionCost).toBe(150);
   });
 });
 
