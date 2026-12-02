@@ -25,6 +25,7 @@ export const V2X_EVDC_PRICE = 3618.82;
 
 export const METER_COLLAR_EQUIPMENT_PRICE = 550;
 export const METER_COLLAR_CONNECTION_PRICE = 145;
+export const METER_COLLAR_SCHEDULING_PRICE = 275;
 
 // Tier index: 0 → 1 block, 1 → 2 blocks, 2 → 3 blocks, 3 → 4 blocks, 4 → 5+ blocks.
 export const BATTERY_TIER_RATES = [1200, 1100, 1000, 900, 800];
@@ -93,6 +94,7 @@ export type InvoiceState = {
     meterCollar: boolean;
     meterCollarEquipmentCost: number;
     meterCollarConnectionCost: number;
+    meterCollarSchedulingCost: number;
     breakers: Record<BreakerKey, number>;
     canLights: number;
     dimmers: number;
@@ -216,6 +218,7 @@ export const initialState = (): InvoiceState => ({
     meterCollar: false,
     meterCollarEquipmentCost: METER_COLLAR_EQUIPMENT_PRICE,
     meterCollarConnectionCost: METER_COLLAR_CONNECTION_PRICE,
+    meterCollarSchedulingCost: METER_COLLAR_SCHEDULING_PRICE,
     breakers: { "15A": 0, "20A": 0, "30A": 0, "50A": 0, "60A": 0 },
     canLights: 0,
     dimmers: 0,
@@ -251,6 +254,7 @@ export function buildLineItems(s: InvoiceState): LineItem[] {
     if (e.meterCollar) {
       push(PHASES[0], 1, "Meter collar program (Beta) — equipment", e.meterCollarEquipmentCost);
       push(PHASES[0], 1, "Meter collar program (Beta) — PGE connection", e.meterCollarConnectionCost);
+      push(PHASES[0], 1, "Meter collar program (Beta) — PGE schedule install", e.meterCollarSchedulingCost);
     }
 
     (Object.keys(ROLLS) as RollKey[]).forEach((k) => {

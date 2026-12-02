@@ -113,7 +113,7 @@ describe("Meter collar program (Beta)", () => {
   const collarRows = (state: ReturnType<typeof initialState>) =>
     buildLineItems(state).filter((item) => item.description.includes("Meter collar program"));
 
-  it("adds $550 equipment and $145 PGE connection in Phase 1 only when selected", () => {
+  it("adds $550 equipment, $145 PGE connection and $275 PGE schedule install in Phase 1 only when selected", () => {
     const state = initialState();
     state.active.electrical = true;
     expect(buildLineItems(state)).toEqual([]);
@@ -121,20 +121,22 @@ describe("Meter collar program (Beta)", () => {
     expect(collarRows(state)).toEqual([
       { phase: PHASES[0], qty: 1, description: "Meter collar program (Beta) — equipment", unit: 550 },
       { phase: PHASES[0], qty: 1, description: "Meter collar program (Beta) — PGE connection", unit: 145 },
+      { phase: PHASES[0], qty: 1, description: "Meter collar program (Beta) — PGE schedule install", unit: 275 },
     ]);
-    expect(computeTotals(state, collarRows(state)).total).toBe(695);
+    expect(computeTotals(state, collarRows(state)).total).toBe(970);
     state.active.electrical = false;
     expect(buildLineItems(state)).toEqual([]);
   });
 
-  it("keeps both costs editable per project", () => {
+  it("keeps all three costs editable per project", () => {
     const state = initialState();
     state.active.electrical = true;
     state.electrical.meterCollar = true;
     state.electrical.meterCollarEquipmentCost = 625;
     state.electrical.meterCollarConnectionCost = 160;
-    expect(collarRows(state).map((item) => item.unit)).toEqual([625, 160]);
-    expect(computeTotals(state, buildLineItems(state)).total).toBe(785);
+    state.electrical.meterCollarSchedulingCost = 300;
+    expect(collarRows(state).map((item) => item.unit)).toEqual([625, 160, 300]);
+    expect(computeTotals(state, buildLineItems(state)).total).toBe(1085);
   });
 
   it("stays off with published costs for older blueprints and restores saved values", () => {
@@ -142,15 +144,18 @@ describe("Meter collar program (Beta)", () => {
     expect(legacy.meterCollar).toBe(false);
     expect(legacy.meterCollarEquipmentCost).toBe(550);
     expect(legacy.meterCollarConnectionCost).toBe(145);
+    expect(legacy.meterCollarSchedulingCost).toBe(275);
     expect(legacy.rolls["14/2"]).toEqual({ on: true, qty: 3 });
     expect(normalizeElectricalState(null).meterCollar).toBe(false);
 
     const saved = initialState();
     saved.electrical.meterCollar = true;
     saved.electrical.meterCollarConnectionCost = 150;
+    saved.electrical.meterCollarSchedulingCost = 250;
     const reloaded = normalizeElectricalState(JSON.parse(JSON.stringify(saved.electrical)));
     expect(reloaded.meterCollar).toBe(true);
     expect(reloaded.meterCollarConnectionCost).toBe(150);
+    expect(reloaded.meterCollarSchedulingCost).toBe(250);
   });
 });
 
