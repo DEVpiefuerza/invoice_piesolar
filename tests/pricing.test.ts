@@ -217,3 +217,16 @@ describe("editable battery tier rates", () => {
     expect(normalizeBatteryState(JSON.parse(JSON.stringify(saved.battery))).tierRates[0]).toBe(1350);
   });
 });
+
+describe("custom electrical line items", () => {
+  it("bills qty × unit cost and survives blueprint reload", () => {
+    const state = initialState();
+    state.active.electrical = true;
+    state.electrical.customItems = [{ name: "Trench repair", qty: 2, unit: 150 }];
+    const items = buildLineItems(state);
+    expect(items).toEqual([{ phase: PHASES[2], qty: 2, description: "Trench repair", unit: 150 }]);
+    expect(computeTotals(state, items).total).toBe(300);
+    expect(normalizeElectricalState(JSON.parse(JSON.stringify(state.electrical))).customItems).toHaveLength(1);
+    expect(normalizeElectricalState({}).customItems).toEqual([]);
+  });
+});

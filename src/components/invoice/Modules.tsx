@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   BREAKERS,
   ROLLS,
@@ -155,6 +156,8 @@ export function ElectricalModule({ v, on }: { v: E; on: (p: Partial<E>) => void 
           </Field>
         </div>
       </div>
+
+      <CustomItems items={v.customItems} onChange={(customItems) => on({ customItems })} />
     </ModuleCard>
   );
 }
@@ -420,5 +423,58 @@ export function BatteryModule({ v, on }: { v: B; on: (p: Partial<B>) => void }) 
         )}
       </div>
     </ModuleCard>
+  );
+}
+
+function CustomItems({ items, onChange }: { items: E["customItems"]; onChange: (i: E["customItems"]) => void }) {
+  const [name, setName] = useState("");
+  const [qty, setQty] = useState(1);
+  const [unit, setUnit] = useState(0);
+  const add = () => {
+    if (!name.trim() || qty <= 0) return;
+    onChange([...items, { name: name.trim(), qty, unit }]);
+    setName("");
+    setQty(1);
+    setUnit(0);
+  };
+  return (
+    <div className="space-y-2">
+      <GroupLabel>Custom work line items</GroupLabel>
+      <div className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+        <Field label="Item name">
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Qty">
+          <NumberInput value={qty} onChange={setQty} />
+        </Field>
+        <Field label="Cost per unit ($)">
+          <NumberInput value={unit} step={5} onChange={setUnit} />
+        </Field>
+        <button
+          type="button"
+          onClick={add}
+          className="rounded-sm bg-[var(--brand-blue)] px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+        >
+          Add line item
+        </button>
+      </div>
+      {items.length > 0 && (
+        <ul className="divide-y divide-border rounded-sm border border-border text-sm">
+          {items.map((i, idx) => (
+            <li key={idx} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-2">
+              <span className="min-w-0 truncate">{i.qty} × {i.name}</span>
+              <span className="font-semibold">{money(i.qty * i.unit)}</span>
+              <button
+                type="button"
+                onClick={() => onChange(items.filter((_, j) => j !== idx))}
+                className="text-xs font-semibold text-destructive hover:underline"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

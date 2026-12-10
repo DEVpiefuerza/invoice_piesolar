@@ -99,6 +99,7 @@ export type InvoiceState = {
     canLights: number;
     dimmers: number;
     humidity: number;
+    customItems: CustomLineItem[];
   };
   solar: SolarState;
   battery: {
@@ -159,6 +160,8 @@ export function normalizeInvoiceMeta(meta: Partial<InvoiceState["meta"]> = {}): 
   };
 }
 
+export type CustomLineItem = { name: string; qty: number; unit: number };
+
 export function normalizeElectricalState(value: unknown): InvoiceState["electrical"] {
   const defaults = initialState().electrical;
   const candidate = (value && typeof value === "object" ? value : {}) as Partial<InvoiceState["electrical"]>;
@@ -169,7 +172,10 @@ export function normalizeElectricalState(value: unknown): InvoiceState["electric
       if (saved && typeof saved === "object") rolls[k] = { ...rolls[k], ...saved };
     });
   }
-  return { ...defaults, ...candidate, rolls };
+  const customItems = Array.isArray(candidate.customItems)
+    ? candidate.customItems.filter((i): i is CustomLineItem => !!i && typeof i.name === "string" && typeof i.qty === "number" && typeof i.unit === "number")
+    : [];
+  return { ...defaults, ...candidate, rolls, customItems };
 }
 
 export function normalizeBatteryState(value: unknown): InvoiceState["battery"] {
@@ -223,6 +229,7 @@ export const initialState = (): InvoiceState => ({
     canLights: 0,
     dimmers: 0,
     humidity: 0,
+    customItems: [],
   },
   solar: { arrays: [createSolarArray()] },
   battery: {
@@ -269,6 +276,7 @@ export function buildLineItems(s: InvoiceState): LineItem[] {
     push(PHASES[2], e.canLights, "Recessed can light, installed", 25);
     push(PHASES[2], e.dimmers, "Title 24 dimmer / motion control", 35);
     push(PHASES[2], e.humidity, "Bath humidity sensor control", 85);
+    e.customItems.forEach((i) => push(PHASES[2], i.qty, i.name, i.unit));
   }
 
   if (s.active.solar) {
