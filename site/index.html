@@ -63,6 +63,21 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 .note{font-size:14px;color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
 .toast.on{opacity:1}
+.pill{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
+.pill .dot,.syncpanel .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--mut);flex:none}
+.pill.ok{border-color:var(--grn)}.pill.ok .dot,.dot.g{background:var(--grn)}
+.pill.busy{border-color:var(--sun)}.pill.busy .dot,.dot.y{background:var(--sun)}
+.pill.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}.pill.bad .dot,.dot.r{background:var(--red)}
+.pill.off{border-color:var(--sun);background:color-mix(in srgb,var(--sun) 14%,var(--bg))}
+.syncpanel{border:2px solid var(--sun);border-radius:14px;padding:12px 16px;margin-bottom:16px;background:color-mix(in srgb,var(--sun) 8%,var(--pan))}
+.syncpanel.ok{border-color:var(--grn);background:var(--pan)}.syncpanel.bad{border-color:var(--red)}
+.syncpanel .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.syncpanel .row .sp{flex:1}
+.syncpanel .row:empty{display:none}
+.info{width:24px;height:24px;border-radius:50%;border:2px solid var(--pur);background:var(--bg);color:light-dark(var(--pur),#c9a6ee);font:700 13px/1 Georgia,serif;font-style:italic;cursor:pointer;padding:0}
+.info[aria-expanded=true]{background:var(--pur);color:#fff}
+.syncinfo{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.syncinfo p{margin:6px 0}.syncinfo ul{margin:4px 0 8px;padding-left:4px;list-style:none}.syncinfo li{margin:5px 0}.syncinfo li .dot{margin-right:6px;vertical-align:-1px}
+.syncinfo code{font-size:13px}
 .sync{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:-4px 0 10px;padding:8px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .sync .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--mut)}
 .sync .ok .dot{background:var(--grn)}.sync .bad .dot{background:var(--red)}.sync .busy .dot{background:var(--sun)}
@@ -150,17 +165,44 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 
 <main class="ib"><div class="wrap">
   <h1>Invoice &amp; quote builder</h1>
-  <p class="lead" style="margin-bottom:10px">Pick items from each section's list, adjust quantities and prices, then save a PDF. Everything stays in this browser; nothing is uploaded.</p>
+  <p class="lead" style="margin-bottom:10px">Pick items from each section's list, adjust quantities and prices, then save a PDF. Jobs stay in this browser; your price list and presets sync to piesolar.com once this device is connected.</p>
 
   <div class="bar">
     <div class="seg" role="group" aria-label="Document type">
       <button type="button" data-type="Quote">Quote</button><button type="button" data-type="Invoice">Invoice</button>
     </div>
     <span class="sp"></span>
+    <button type="button" class="pill" id="syncPill" aria-expanded="false" aria-controls="syncPanel"><span class="dot"></span><span id="pillText">Sync</span></button>
     <button class="btn alt" type="button" id="bNew">New…</button>
     <button class="btn alt" type="button" id="bSave">Save job file</button>
     <button class="btn" type="button" id="bPdf">Save PDF</button>
   </div>
+
+  <section class="syncpanel" id="syncPanel" hidden>
+    <div class="row">
+      <b id="syncTitle">Price list sync</b>
+      <button type="button" class="info" id="syncInfoBtn" aria-expanded="false" aria-controls="syncInfo" title="What do these mean?">i</button>
+      <span class="sp"></span>
+      <button type="button" class="ico" id="syncClose" title="Hide">✕</button>
+    </div>
+    <p id="syncStatus" class="note" style="margin:4px 0 8px"></p>
+    <div id="syncConnect" hidden class="row"><input type="password" id="syncKey" placeholder="sync passphrase (INVOICE_SYNC_KEY)" autocomplete="current-password" style="max-width:320px"> <button class="btn" type="button" id="syncGo" style="min-height:40px;padding:0 18px;font-size:15px">Connect this device</button></div>
+    <div class="row"><button type="button" class="mini" id="syncNow" hidden>Sync now</button><button type="button" class="mini" id="syncForget" hidden>Disconnect this device</button></div>
+    <div id="syncInfo" class="syncinfo" hidden>
+      <p><b>What the colors mean</b></p>
+      <ul>
+        <li><span class="dot g"></span><b>Synced</b>: your price list and presets are saved on piesolar.com. Your other connected devices get changes when you open or switch back to the page, and every minute while it's open.</li>
+        <li><span class="dot y"></span><b>Saving</b>: a change is on its way up. Takes about a second.</li>
+        <li><span class="dot r"></span><b>Offline</b>: piesolar.com can't be reached (no signal, site down). Keep working; changes stay on this device and sync on their own when it's back.</li>
+        <li><span class="dot r"></span><b>Passphrase not accepted</b>: type it again. It's the <code>INVOICE_SYNC_KEY</code> secret in GitHub.</li>
+        <li><span class="dot"></span><b>This device only</b>: not connected yet. Type the passphrase and press Connect. Each computer, phone or browser connects once.</li>
+      </ul>
+      <p><b>What syncs:</b> the Price list and Presets. Jobs don't. Use <b>Save job file</b> for those; the job you're working on stays in this browser.</p>
+      <p><b>Forgot the passphrase?</b> GitHub won't show it again, so make a new one: GitHub → invoice_piesolar → Settings → Secrets and variables → Actions → edit <code>INVOICE_SYNC_KEY</code>, then Actions → Deploy → Run workflow, then reconnect each device. Your list on the site is kept.</p>
+      <p><b>Backups:</b> the site keeps your last 30 versions of the list. <b>Export price list</b> (in the Price list section) saves a copy to your computer any time.</p>
+      <p><b>Two devices at once:</b> changes from both are combined. If the same price was changed on both, the last one saved wins.</p>
+    </div>
+  </section>
 
   <label class="drop" id="drop"><input type="file" accept="application/json,.json" hidden id="file">
     Drop a saved job file (<b>.json</b>, including your older Lovable blueprints) here, or click to open one</label>
@@ -190,13 +232,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 
   <section class="panel pl" id="pricePanel">
     <h2>Price list <span class="hint">your default prices for every item in the drop lists</span></h2>
-    <div class="sync" id="sync">
-      <span id="syncStatus" class="note"></span>
-      <span id="syncConnect" hidden><input type="password" id="syncKey" placeholder="sync passphrase" autocomplete="current-password" style="width:200px;display:inline-block"> <button class="btn" type="button" id="syncGo" style="min-height:36px;padding:0 14px;font-size:14px">Connect</button></span>
-      <button type="button" class="mini" id="syncNow" hidden>Sync now</button>
-      <button type="button" class="mini" id="syncForget" hidden>Disconnect this device</button>
-    </div>
-    <p class="note" style="margin-bottom:6px">This is your master list. Change a price here and every item you add from now on uses it; jobs already started keep their prices. Open a section to <b>+ Add to job</b>, <b>Edit</b> or <b>Remove</b> an item, or add a new one at the bottom. Once this device is connected, every change saves to piesolar.com and your other connected devices pick it up. Export / Import is a backup copy.</p>
+    <p class="note" style="margin-bottom:6px">This is your master list. Change a price here and every item you add from now on uses it; jobs already started keep their prices. Open a section to <b>+ Add to job</b>, <b>Edit</b> or <b>Remove</b> an item, or add a new one at the bottom. Once this device is connected (the sync button at the top), every change saves to piesolar.com and your other devices pick it up. Export / Import is a backup copy.</p>
     <div class="btns"><button class="btn alt" type="button" id="pExport">Export price list</button><label class="btn alt" style="margin:0">Import price list<input type="file" accept="application/json,.json" hidden id="pFile"></label><button class="btn alt" type="button" id="pReset">Reset all to built-in prices</button></div>
     <div id="prices"></div>
   </section>
@@ -999,12 +1035,19 @@ const Sync = (() => {
       offline: "Can't reach piesolar.com right now. Changes are kept here and will sync when it's back.",
       setup: "Sync isn't set up on the site yet (the INVOICE_SYNC_KEY secret is missing).",
     }[state];
-    el.className = "note " + cls; el.innerHTML = `<span class="dot"></span>${esc(msg)}${note ? " " + esc(note) : ""}`;
+    el.textContent = msg + (note ? " " + note : "");
+    const pillTxt = { off: "This device only · Connect", ok: `Synced${lastAt ? " " + lastAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}`, saving: "Saving…", bad: "Passphrase not accepted", offline: "Offline · will retry", setup: "Sync not set up" }[state];
+    const pc = { ok: "ok", saving: "busy", off: "off", bad: "bad", offline: "bad", setup: "bad" }[state];
+    $("syncPill").className = "pill " + pc; $("pillText").textContent = pillTxt;
+    $("syncPanel").className = "syncpanel " + (pc === "busy" ? "ok" : pc);
+    $("syncTitle").textContent = { off: "Connect this device to sync your price list", ok: "Price list is synced", saving: "Price list is syncing", bad: state === "bad" ? "Passphrase not accepted" : "Sync problem", offline: "Offline right now", setup: "Sync isn't set up on the site" }[state];
+    if ((state === "off" && !dismissed()) || state === "bad") openPanel(true);
     $("syncConnect").hidden = !(state === "off" || state === "bad");
     $("syncNow").hidden = !(state === "ok" || state === "offline");
     $("syncForget").hidden = !key();
   }
   function set(st, n = "") { state = st; note = n; show(); }
+  const dismissed = () => { try { return sessionStorage.getItem("pie-sync-hide") === "1"; } catch { return false; } };
   function applyServer(j) {
     if (j && j.data) { const m = migratePB(j.data); if (!m.kits) m.kits = PB.kits; PB = m; savePB(true); renderPrices(); renderKits(); keepPanelInPlace(() => { renderChips(); renderSections(); }); }
     ls.set(R, j?.rev || 0); ls.set(D, null); if (j?.data) setBase(j.data);
@@ -1050,14 +1093,18 @@ const Sync = (() => {
       try { res = await call("GET"); } catch { return set("offline"); }
       if (res.status !== 200) { if (res.status === 401) ls.set(K, null); return fail(res.status); }
       if (res.j.data) {
-        applyServer(res.j); lastAt = new Date(); set("ok", "Loaded your list from piesolar.com.");
+        applyServer(res.j); lastAt = new Date(); set("ok", "Loaded your list from piesolar.com."); setTimeout(() => openPanel(false), 3000);
         if (Object.keys(local.over).length + local.added.length) toast("Your list from piesolar.com replaced this browser's copy");
-      } else { ls.set(R, res.j.rev || 0); ls.set(D, "1"); await push(); }
+      } else { ls.set(R, res.j.rev || 0); ls.set(D, "1"); await push(); if (state === "ok") setTimeout(() => openPanel(false), 3000); }
     },
     forget() { ls.set(K, null); ls.set(R, null); ls.set(D, null); ls.set(B, null); set("off"); },
     pull, show, start() { if (key()) { set("saving"); pull(false); } else set("off"); },
   };
 })();
+function openPanel(open) { $("syncPanel").hidden = !open; $("syncPill").setAttribute("aria-expanded", String(open)); }
+$("syncPill").addEventListener("click", () => openPanel($("syncPanel").hidden));
+$("syncClose").addEventListener("click", () => { openPanel(false); try { sessionStorage.setItem("pie-sync-hide", "1"); } catch {} });
+$("syncInfoBtn").addEventListener("click", (e) => { const b = e.currentTarget, open = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", String(open)); $("syncInfo").hidden = !open; });
 $("syncGo").addEventListener("click", () => { const k = $("syncKey").value.trim(); if (!k) { $("syncKey").focus(); return; } $("syncKey").value = ""; Sync.connect(k); });
 $("syncKey").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("syncGo").click(); } });
 $("syncNow").addEventListener("click", () => Sync.pull(false));
