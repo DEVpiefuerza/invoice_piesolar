@@ -20,6 +20,8 @@ jobs:
           if [ -n "$KEY" ]; then H=$(printf '%s' "$KEY" | sha256sum | cut -d' ' -f1); else H=""; echo "::warning::INVOICE_SYNC_KEY is not set; price-list sync stays off"; fi
           printf "<?php\nreturn ['key_hash' => '%s'];\n" "$H" > site/sync-config.php
       - name: Upload over FTPS
+        id: ftp1
+        continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -28,3 +30,19 @@ jobs:
           protocol: ftps
           local-dir: ./site/
           server-dir: ./tools/invoice/
+          timeout: 120000
+      # GoDaddy FTP sometimes times out on connect; try once more after a pause.
+      - name: Wait before retry
+        if: steps.ftp1.outcome == 'failure'
+        run: sleep 30
+      - name: Upload over FTPS (retry)
+        if: steps.ftp1.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./site/
+          server-dir: ./tools/invoice/
+          timeout: 120000
