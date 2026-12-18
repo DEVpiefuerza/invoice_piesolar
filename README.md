@@ -1,3 +1,20 @@
+# Pie Solar invoice & quote builder
+
+**Live tool:** `site/index.html`, deployed to https://piesolar.com/tools/invoice/ by `.github/workflows/deploy.yml` on every push to `main` that touches `site/`.
+It needs three repository secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` (same cPanel FTP account as `piesolar-site`).
+
+- One self-contained page that uses the site's shared header and `/assets/style.css`, so it sits inside piesolar.com like the other tools.
+- Sections (Service & Panels, Circuits & Devices, Lighting, Cameras/Network, Solar PV, Ground Mount, Battery & Backup, Labor/Travel/Job Costs, Other), each with a drop list of saved items and prices (`CATALOG` near the top of the script). Edit that list to change default items and prices.
+- Each section prints every item or one summary line. Items with no price print as "Included".
+- Numbers are built from the date and job address (`PIE-YYMMDD-house#`, `-2` for a second job the same day) unless typed in.
+- Job files save as `NUMBER_Type_Customer_Address.json` with a readable `summary` block at the top. Older Lovable blueprints open too.
+- Save PDF uses the browser's print window (Save as PDF), so the text is real and searchable.
+- The draft autosaves in the browser (localStorage).
+
+The original Lovable app (`src/`, `tests/`) is kept unchanged below for reference.
+
+---
+
 # Solar Invoice Pro
 
 Create a professional, production-ready React-based Electrical, Solar, and Battery Invoice & Estimate Automation Suite. The user interface must utilize Tailwind CSS and look exactly like the clean corporate styling of 'PIE SOLAR, LLC'.

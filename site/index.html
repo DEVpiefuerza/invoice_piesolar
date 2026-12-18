@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice &amp; quote builder | Pie Solar</title>
+<meta name="description" content="Build Pie Solar invoices and quotes from a catalog of solar, battery, electrical and service line items. Runs in your browser; nothing is uploaded.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Outfit:wght@600;700&display=swap">
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+/* ---------- editor ---------- */
+.ib{padding:24px 0 60px}
+.ib h1{font-size:clamp(30px,4vw,44px)}
+.bar{position:sticky;top:66px;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);margin-bottom:18px}
+.bar .sp{flex:1}
+.bar .btn{min-height:40px;padding:0 16px;font-size:15px}
+.seg{display:inline-flex;border:2px solid var(--pur);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;color:light-dark(var(--pur),#e4d2f6);padding:0 16px;min-height:36px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--pur);color:#fff}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.panel>h2{font-size:20px;margin:0 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}
+.ib input,.ib select,.ib textarea{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px 10px;font-size:15px}
+.ib textarea{min-height:64px;resize:vertical}
+.ib input[type=radio],.ib input[type=checkbox]{width:auto;margin:0 4px 0 0;vertical-align:-2px}
+.ib input:focus,.ib select:focus,.ib textarea:focus{outline:2px solid var(--sun);outline-offset:0}
+.hint{font-size:13px;color:var(--mut);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink)}
+.chip:hover{border-color:var(--pur)}
+.chip.on{background:var(--grn2);border-color:var(--grn);color:light-dark(#145c33,#9fe0b8)}
+.sec{border:1px solid var(--line);border-radius:12px;margin-top:14px;overflow:hidden}
+.sec>header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:var(--pur2)}
+.sec>header h3{margin:0;font-size:18px}
+.sec>header .tot{margin-left:auto;font-weight:700}
+.sec .body{padding:10px 14px}
+.rows{width:100%;border-collapse:collapse}
+.rows th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);text-align:left;padding:4px 6px;font-weight:600}
+.rows td{padding:4px 6px;vertical-align:top}
+.rows td.n{width:96px}.rows td.u{width:130px}.rows td.t{width:110px;text-align:right;font-weight:600;padding-top:12px;white-space:nowrap}
+.rows td.x{width:86px;white-space:nowrap;text-align:right}
+.rows .calc{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
+.rows .calc input{width:96px;padding:4px 8px;font-size:14px}
+.ico{border:1px solid var(--line);background:var(--bg);border-radius:6px;width:28px;height:28px;cursor:pointer;color:var(--mut);font-size:14px;line-height:1;padding:0}
+.ico:hover{border-color:var(--pur);color:var(--ink)}
+.warn{color:var(--red);font-size:12px;font-weight:600}
+.addline{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.addline select{flex:1;min-width:240px}
+.secopts{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:var(--mut)}
+.secopts input[type=text]{flex:1;min-width:240px}
+@media (max-width:720px){
+  .rows thead{display:none}
+  .rows tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}
+  .rows td{padding:0}.rows td.d{grid-column:1/-1}.rows td.n,.rows td.u{width:auto}
+  .rows td.t{text-align:left;padding-top:0}.rows td.x{text-align:left}
+}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mut);cursor:pointer;margin-bottom:16px}
+.drop.on{border-color:var(--grn);background:var(--grn2)}
+.note{font-size:14px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+.previewhead{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 10px}
+.previewhead h2{margin:0}
+.paper{background:#e9e6e1;border-radius:14px;padding:clamp(8px,2vw,28px);overflow-x:auto}
+
+/* ---------- the document (screen + print) ---------- */
+#doc{--b:#16708c;--g:#3f9a45;--t:#1d2328;--m:#5b6670;--l:#d9dee2;--s:#f1f6f8;
+  color-scheme:light;background:#fff;color:var(--t);width:8.5in;min-height:11in;margin:0 auto;padding:.55in .6in;
+  font:10.5pt/1.45 "Figtree",system-ui,sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.12)}
+#doc *{min-width:auto}
+#doc .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:14px;border-bottom:3px solid var(--b)}
+#doc .co{display:flex;gap:16px;align-items:center}
+#doc .co img{width:1.25in;height:auto}
+#doc .co b{display:block;font:700 13pt "Outfit",sans-serif;color:var(--b);letter-spacing:.01em}
+#doc .co span{color:var(--m);font-size:9.5pt;line-height:1.5}
+#doc .dt{text-align:right}
+#doc .dt .k{font:700 22pt/1 "Outfit",sans-serif;letter-spacing:.06em;color:var(--b)}
+#doc .dt table{margin:8px 0 0 auto;border-collapse:collapse;font-size:9.5pt}
+#doc .dt td{padding:1px 0 1px 14px}#doc .dt td:first-child{color:var(--m);text-align:right}#doc .dt td:last-child{font-weight:600;text-align:right}
+#doc .ttl{font:600 15pt "Outfit",sans-serif;margin:14px 0 8px}
+#doc .who{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:12px}
+#doc .lab{font-size:8pt;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--g);margin-bottom:2px}
+#doc .who .nm{font-weight:700;font-size:11pt}
+#doc .who p{margin:0;color:var(--m);white-space:pre-line}
+#doc .scope{background:var(--s);border-left:3px solid var(--g);padding:8px 12px;margin:4px 0 14px;white-space:pre-line}
+#doc table.it{width:100%;border-collapse:collapse;margin-top:6px}
+#doc table.it thead th{background:var(--b);color:#fff;font-size:8.5pt;letter-spacing:.08em;text-transform:uppercase;padding:7px 8px;text-align:left;font-weight:700}
+#doc table.it thead{display:table-header-group}
+#doc table.it th.r,#doc table.it td.r{text-align:right;white-space:nowrap}
+#doc table.it td{padding:5px 8px;border-bottom:1px solid var(--l);vertical-align:top}
+#doc table.it tr{break-inside:avoid}#doc table.it tr.sh{break-after:avoid}
+#doc table.it tr.sh td{background:var(--s);color:var(--b);font-weight:700;font-size:8.5pt;letter-spacing:.08em;text-transform:uppercase;border-bottom:0;padding-top:8px}
+#doc table.it tr.ss td{border-bottom:2px solid var(--l);font-weight:600;color:var(--m);font-size:9.5pt}
+#doc table.it .qty{width:.6in}#doc table.it .unit{width:1.05in}#doc table.it .amt{width:1.1in}
+#doc .low{display:grid;grid-template-columns:1fr 3.1in;gap:24px;margin-top:14px;break-inside:avoid}
+#doc .notes{color:var(--m);font-size:9.5pt;white-space:pre-line}
+#doc .tt{width:100%;border-collapse:collapse}
+#doc .tt td{padding:4px 0}#doc .tt td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+#doc .tt td:first-child{color:var(--m)}
+#doc .tt tr.grand td{border-top:2px solid var(--b);padding-top:8px;font:700 13pt "Outfit",sans-serif;color:var(--t)}
+#doc .tt tr.bal td{background:var(--b);color:#fff;padding:7px 8px;font:700 12pt "Outfit",sans-serif}
+#doc .draw{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:9.5pt;break-inside:avoid}
+#doc .draw div{border:1px solid var(--l);border-radius:6px;padding:8px 10px}
+#doc .sign{margin-top:22px;display:grid;grid-template-columns:2fr 1fr;gap:24px;break-inside:avoid}
+#doc .sign div{border-top:1px solid var(--t);padding-top:4px;font-size:9pt;color:var(--m)}
+#doc .ft{margin-top:22px;padding-top:10px;border-top:1px solid var(--l);text-align:center;font-size:9pt;color:var(--m);break-inside:avoid}
+#doc .ft b{display:block;color:var(--b);letter-spacing:.14em;font-size:8.5pt;margin-top:3px}
+#doc .empty{padding:30px;text-align:center;color:var(--m)}
+
+@media print{
+  @page{size:letter;margin:.45in .5in}
+  body{background:#fff!important}
+  header.top,footer,.ib>.wrap>*:not(.paperwrap),.previewhead,.toast{display:none!important}
+  .ib{padding:0}.ib>.wrap{padding:0;max-width:none}
+  .paperwrap{display:block!important}.paper{background:none;padding:0;border-radius:0;overflow:visible}
+  #doc{width:auto;min-height:0;padding:0;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><img src="/assets/pie-mark.png" width="80" height="40" alt=""><span>Pie <b>Solar</b></span></a>
+  <button class="menu" aria-label="Menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <nav class="nav" aria-label="Main"><a href="/">Home</a><a href="/how-solar-works/">How solar works</a><a href="/sizing/">Size a system</a><a href="/review-a-quote/">Review a quote</a><a href="/tools/" aria-current=page>Tools</a></nav>
+</div></header>
+
+<main class="ib"><div class="wrap">
+  <h1>Invoice &amp; quote builder</h1>
+  <p class="lead" style="margin-bottom:10px">Pick items from each section's list, adjust quantities and prices, then save a PDF. Everything stays in this browser; nothing is uploaded.</p>
+
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Document type">
+      <button type="button" data-type="Quote">Quote</button><button type="button" data-type="Invoice">Invoice</button>
+    </div>
+    <span class="sp"></span>
+    <button class="btn alt" type="button" id="bNew">New…</button>
+    <button class="btn alt" type="button" id="bSave">Save job file</button>
+    <button class="btn" type="button" id="bPdf">Save PDF</button>
+  </div>
+
+  <label class="drop" id="drop"><input type="file" accept="application/json,.json" hidden id="file">
+    Drop a saved job file (<b>.json</b>, including your older Lovable blueprints) here, or click to open one</label>
+
+  <section class="panel">
+    <h2>Customer &amp; job</h2>
+    <div class="grid2">
+      <label class="f">Customer name<input id="c_name" autocomplete="off"></label>
+      <label class="f">Phone<input id="c_phone" inputmode="tel" autocomplete="off"></label>
+      <label class="f">Email<input id="c_email" inputmode="email" autocomplete="off"></label>
+      <label class="f">Billing address<input id="c_billing" autocomplete="off"></label>
+      <label class="f">Job address <span class="hint">leave blank if same as billing</span><input id="c_site" autocomplete="off"></label>
+      <label class="f">Date<input id="m_date" type="date"></label>
+      <label class="f">Title <span class="hint" id="titleHint"></span><input id="m_title" autocomplete="off"></label>
+      <label class="f">Number <span class="hint">built from date + job address</span>
+        <span style="display:flex;gap:6px"><input id="m_number" autocomplete="off"><select id="m_seq" aria-label="Job on same day" style="width:100px"></select></span></label>
+    </div>
+    <label class="f" style="margin-top:12px">Scope of work <span class="hint">optional short paragraph shown above the line items</span><textarea id="m_scope"></textarea></label>
+  </section>
+
+  <section class="panel">
+    <h2>Sections <span class="hint">tap a section to add it, then pick items from its list</span></h2>
+    <div class="chips" id="chips"></div>
+    <div id="secs"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Totals, terms &amp; payments</h2>
+    <div class="grid2">
+      <label class="f">Discount % <span class="hint">referral / loyalty</span><input id="f_disc" type="number" min="0" max="100" step="1"></label>
+      <label class="f">Agreed total price ($) <span class="hint">adds a discount line to land on it</span><input id="f_target" type="number" min="0" step="50"></label>
+      <label class="f">Sales tax % <span class="hint">0 hides it</span><input id="f_tax" type="number" min="0" step="0.25"></label>
+      <label class="f">Payments received ($)<input id="f_paid" type="number" min="0" step="50"></label>
+      <label class="f">Terms<select id="f_terms"></select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input id="f_draw" type="checkbox" style="width:auto"> Show 60 / 40 draw schedule</label>
+    </div>
+    <label class="f" style="margin-top:12px">Notes printed on the document<textarea id="f_notes"></textarea></label>
+    <details style="margin-top:12px"><summary class="note" style="cursor:pointer">Battery $/kWh price tiers</summary>
+      <div class="grid2" id="tiers" style="margin-top:10px"></div></details>
+  </section>
+
+  <div class="previewhead"><h2>Preview</h2><span class="note" id="pdfNote">Save PDF opens the print window: choose <b>Save as PDF</b>. The text stays sharp and searchable.</span></div>
+  <div class="paperwrap"><div class="paper"><div id="doc"></div></div></div>
+</div></main>
+<div class="toast" id="toast" role="status"></div>
+
+<footer><div class="wrap">
+  <div><strong>Pie Solar</strong><br>Plain answers about home solar, from people who install it.</div>
+  <div class="small" style="color:#b9b0c5;max-width:52ch">© <span id="yr"></span> Pie Solar</div>
+</div></footer>
+<script src="/assets/site.js"></script>
+<script>
+"use strict";
+/* ================= company ================= */
+const CO = {
+  name: "PIE SOLAR, LLC",
+  addr: "4612 S Mooney Blvd #322, Visalia, CA 93277",
+  phone: "559-797-6935",
+  email: "joseph@piesolar.com",
+  contact: "Joseph Salazar",
+  logo: "/assets/pie-solar-logo.png",
+};
+
+/* ================= sections & catalog =================
+   u = unit price (null = no saved price yet, you set it), per = unit shown on screen.
+   Prices come from your Lovable defaults and past invoices (Padilla 2024, Shutes and Yates 2026, Ego 2026). */
+const SECTIONS = [
+  { key: "service",  name: "Service & Panels" },
+  { key: "circuits", name: "Circuits & Devices" },
+  { key: "lighting", name: "Lighting" },
+  { key: "lowvolt",  name: "Cameras, Network & Low Voltage" },
+  { key: "solar",    name: "Solar PV" },
+  { key: "ground",   name: "Ground Mount" },
+  { key: "battery",  name: "Battery & Backup" },
+  { key: "labor",    name: "Labor, Travel & Job Costs" },
+  { key: "other",    name: "Other Work" },
+];
+const SEC = Object.fromEntries(SECTIONS.map((s) => [s.key, s]));
+
+const CATALOG = {
+  service: [
+    { d: "Main service panel upgrade — 200A, solar-ready 225A bus", u: 3500 },
+    { d: "Main breaker swap", u: 450 },
+    { d: "Subpanel — 125A with breakers", u: 1250 },
+    { d: "Aerial service drop", u: 950 },
+    { d: '1.25" PVC conduit run', u: 6.5, per: "ft", q: 10 },
+    { d: "2-pole breaker", u: 18.24 },
+    { d: "GE 2-pole circuit breaker", u: 40 },
+    { d: "Surge protection device (SPD), whole-home", u: null },
+    { d: "Meter collar program — equipment", u: 550 },
+    { d: "Meter collar program — PG&E connection", u: 145 },
+    { d: "Meter collar program — PG&E scheduled install", u: 275 },
+    { d: "Utility coordination / service disconnect-reconnect", u: null },
+  ],
+  circuits: [
+    { d: "Dedicated 20A circuit", u: 100 },
+    { d: "Heavy-load multi-wire circuit (12/3 shared neutral)", u: 150 },
+    { d: "EV charger circuit — 50A", u: null },
+    { d: "GFCI outlet, commercial grade", u: 65 },
+    { d: "Standard 20A 120V outlet", u: 15 },
+    { d: "Outdoor in-use (weatherproof) outlet replacement", u: 140 },
+    { d: "Roof jack attic access installation", u: 450 },
+    { d: "Heavy construction device box", u: 3.25 },
+    { d: "14/2 NM-B Romex — 250 ft roll", u: 124, per: "roll" },
+    { d: "14/3 NM-B Romex — 250 ft roll", u: 165, per: "roll" },
+    { d: "12/2 NM-B Romex — 250 ft roll", u: 179, per: "roll" },
+    { d: "12/3 NM-B Romex — 250 ft roll", u: 222, per: "roll" },
+    { d: "10/2 NM-B Romex — 250 ft roll", u: 308, per: "roll" },
+    { d: "10/3 NM-B Romex — 250 ft roll", u: 400, per: "roll" },
+    { d: "6/3 NM-B Romex — 125 ft heavy circuit run", u: 496, per: "roll" },
+  ],
+  lighting: [
+    { d: "Light fixture replacement", u: null },
+    { d: "Single-pole switch", u: null },
+    { d: "3-way switch", u: null },
+    { d: "4-way switch", u: null },
+    { d: "Recessed can light, installed", u: 25 },
+    { d: "Title 24 dimmer / motion control", u: 35 },
+    { d: "Bath humidity sensor control", u: 85 },
+    { d: "Bathroom light retrofit with custom bracket in fan housing", u: 160 },
+  ],
+  lowvolt: [
+    { d: "Camera replacement — take down and replace existing camera", u: 100 },
+    { d: "Wi-Fi floodlight camera replacement", u: 150 },
+    { d: "PoE dome PTZ camera replacement, plug-and-play", u: 150 },
+    { d: "Camera reconfiguration / re-pairing to mesh and NVR", u: 75 },
+    { d: "Video doorbell replacement — existing doorbell power, Wi-Fi to NVR", u: 125 },
+    { d: "Mesh Wi-Fi setup and configuration", u: 180 },
+    { d: "Cat6 line tracing and verification", u: 150 },
+    { d: "Manufacturer tech-support call (NVR / camera sync)", u: 75 },
+  ],
+  solar: [
+    { d: "Turnkey PV system — priced per watt", calc: "pv", watts: 420, ppw: 3.25, q: 10 },
+    { d: "SunPower 420W AC module (SPR-A420-AC)", u: 419.69, q: 10 },
+    { d: "Enphase IQ7A microinverter", u: 257.98, q: 10 },
+    { d: "Enphase IQ8 microinverter", u: null, q: 10 },
+    { d: "Enphase IQ Combiner with communications gateway", u: 749 },
+    { d: "Q-Cable trunk connection", u: 27.41, q: 10 },
+    { d: "Q-Cable trunk wire", u: 3.88, per: "ft", q: 20 },
+    { d: "Racking rail (SnapNrack)", u: 72.18, q: 4 },
+    { d: "Module mid clamp", u: 3.89, q: 20 },
+    { d: "Module end clamp", u: null, q: 8 },
+    { d: "Rail grounding lug", u: 6.84, q: 2 },
+    { d: "Roof attachment — composition shingle, flashed", u: null, q: 10 },
+    { d: "Tile roof replacement hook", u: 15, q: 10 },
+    { d: "Rooftop junction box", u: 86 },
+    { d: "Roof conduit run (exterior EMT)", u: 1.15, per: "ft", q: 20 },
+    { d: "Attic wire run", u: 1.15, per: "ft", q: 20 },
+    { d: "THHN conductor", u: 0.53, per: "ft", q: 100 },
+    { d: "Bare copper ground wire", u: 3.94, per: "ft", q: 20 },
+    { d: "PV AC disconnect", u: null },
+    { d: "Solar panel remove and reinstall (roof work)", u: 120 },
+  ],
+  ground: [
+    { d: "Engineered ground-mount frame and site development", u: null },
+    { d: "Ground screw foundation (Kinner 1600 mm)", u: 8, q: 14 },
+    { d: "Pier-to-pipe U-bolt kit", u: 12.86, q: 36 },
+    { d: "Rail top cap", u: 35.02, q: 14 },
+    { d: "Underground trenching", u: null, per: "ft", q: 50 },
+    { d: '1.25" PVC underground conduit', u: 6.5, per: "ft", q: 50 },
+  ],
+  battery: [
+    { d: "SigEnergy 9.04 kWh battery module", calc: "battery", q: 1 },
+    { d: "SigenStor controller / inverter", u: 2674.13 },
+    { d: "Sigen Energy Gateway (LoadHub) smart transfer", u: 1391.26 },
+    { d: "V2X EVDC module", u: 3618.82 },
+    { d: "Critical loads panel build", u: 1680 },
+    { d: "Critical load circuit moved to backup panel", u: null, q: 4 },
+    { d: "2-pole breaker (backup panel)", u: 18.24 },
+    { d: "Surge protection device (SPD)", u: null },
+    { d: "Automatic transfer switch (ATS) relocation", u: 850 },
+    { d: "Transfer switch and energy distribution system", u: 18423 },
+    { d: "Smart circuit relay — programmed load", u: null },
+  ],
+  labor: [
+    { d: "Labor hours", u: 120, per: "hr" },
+    { d: "Install crew labor hours", u: 175, per: "hr" },
+    { d: "Extended labor hours", u: null, per: "hr" },
+    { d: "Wire, breakers, components, conduit, LBs, connections and hubs", u: null },
+    { d: "Plansets, engineering stamps and permits", u: 2670 },
+    { d: "Travel time", u: null },
+    { d: "Mileage reimbursement", u: 0.76, per: "mi", q: 100 },
+    { d: "Out-of-town premium", u: 750 },
+  ],
+  other: [
+    { d: "Roof repair (roofing subcontractor)", u: null },
+    { d: "Service call / diagnostic", u: null },
+  ],
+};
+
+const BATTERY_KWH = 9.04;
+const TIER_DEFAULT = [1200, 1100, 1000, 900, 800];
+const TIER_LABEL = ["1 block", "2 blocks", "3 blocks", "4 blocks", "5+ blocks"];
+const TERMS = ["Due on receipt", "Net 15", "Net 30", "50% deposit, balance on completion"];
+
+/* ================= helpers ================= */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const money = (n) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const round2 = (n) => Math.round(n * 100) / 100;
+const uid = () => Math.random().toString(36).slice(2, 9);
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const fmtDate = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); };
+const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const fmtPhone = (p) => { const d = String(p || "").replace(/\D/g, ""); const t = d.length === 11 && d[0] === "1" ? d.slice(1) : d; return t.length === 10 ? `(${t.slice(0, 3)}) ${t.slice(3, 6)}-${t.slice(6)}` : p || ""; };
+const street = (a) => String(a || "").split(/,|\n/)[0].replace(/\s+(Fresno|Visalia|Clovis|Tulare|Hanford|Oakhurst|Riverdale|Porterville|Selma|Reedley|Sanger|Kingsburg|Exeter|Lindsay|Dinuba)\b.*$/i, "").trim();
+const slug = (s) => String(s || "").normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").slice(0, 40);
+const batteryRate = (blocks, rates) => { const i = blocks <= 1 ? 0 : Math.min(blocks, 5) - 1; const r = rates?.[i]; return r > 0 ? r : TIER_DEFAULT[i]; };
+
+/* ================= state ================= */
+const blank = () => ({
+  app: "pie-solar-invoice", version: 2,
+  meta: { docType: "Invoice", date: today(), title: "", number: "", seq: 1, scope: "" },
+  client: { name: "", phone: "", email: "", billing: "", site: "" },
+  sections: {},           // key -> { style: "itemized" | "summary", summary: "" }
+  rows: [],               // { id, section, d, q, u, per, calc, watts, ppw }
+  finance: { discountPct: 0, target: 0, taxPct: 0, paid: 0, terms: TERMS[0], draw: false, notes: "" },
+  tiers: [...TIER_DEFAULT],
+});
+let S = load() || blank();
+
+function load() {
+  try { const j = JSON.parse(localStorage.getItem("pie-invoice-draft") || "null"); return j && j.version === 2 ? normalize(j) : null; } catch { return null; }
+}
+function persist() { try { localStorage.setItem("pie-invoice-draft", JSON.stringify(S)); } catch {} }
+
+function normalize(j) {
+  const b = blank();
+  const s = { ...b, ...j, meta: { ...b.meta, ...j.meta }, client: { ...b.client, ...j.client }, finance: { ...b.finance, ...j.finance } };
+  s.rows = (Array.isArray(j.rows) ? j.rows : []).filter((r) => r && SEC[r.section]).map((r) => ({ id: r.id || uid(), section: r.section, d: String(r.d ?? ""), q: num(r.q), u: r.u === null ? null : num(r.u), per: r.per || "", calc: r.calc || "", watts: num(r.watts) || 420, ppw: num(r.ppw) || 3.25 }));
+  s.sections = j.sections && typeof j.sections === "object" ? j.sections : {};
+  s.rows.forEach((r) => { if (!s.sections[r.section]) s.sections[r.section] = { style: "itemized", summary: "" }; });
+  s.tiers = TIER_DEFAULT.map((d, i) => (num(j.tiers?.[i]) > 0 ? num(j.tiers[i]) : d));
+  s.meta.seq = Math.max(1, Math.round(num(s.meta.seq) || 1));
+  delete s.summary;
+  return s;
+}
+
+/* ---------- derived values ---------- */
+function rowUnit(r) {
+  if (r.calc === "battery") return round2(BATTERY_KWH * batteryRate(r.q, S.tiers));
+  if (r.calc === "pv") return round2(r.watts * r.ppw);
+  return r.u ?? 0;
+}
+function rowDesc(r) {
+  if (r.calc === "battery") { const kwh = r.q * BATTERY_KWH; return `SigEnergy 9.04 kWh battery module — ${kwh.toFixed(2)} kWh installed at $${batteryRate(r.q, S.tiers).toLocaleString()}/kWh`; }
+  if (r.calc === "pv") return `${r.d.replace(/ — priced per watt$/, "")}: ${r.watts}W modules, ${(r.q * r.watts / 1000).toFixed(2)} kW DC at $${r.ppw.toFixed(2)}/W`;
+  return r.d;
+}
+const rowTotal = (r) => round2(r.q * rowUnit(r));
+
+function autoNumber() {
+  const [y, m, d] = (S.meta.date || today()).split("-");
+  const addr = S.client.site || S.client.billing;
+  const house = (addr.match(/\d+/) || [""])[0];
+  const tag = house || (S.client.name.split(/\s+/).map((w) => w[0] || "").join("").toUpperCase()) || "0000";
+  return `PIE-${y.slice(2)}${m}${d}-${tag}${S.meta.seq > 1 ? "-" + S.meta.seq : ""}`;
+}
+const docNumber = () => S.meta.number.trim() || autoNumber();
+const jobAddress = () => S.client.site || S.client.billing;
+function autoTitle() {
+  const where = street(jobAddress());
+  return `${S.meta.docType} for ${where || S.client.name || "Residential Project"}`;
+}
+const docTitle = () => S.meta.title.trim() || autoTitle();
+
+function usedSections() { return SECTIONS.filter((s) => S.rows.some((r) => r.section === s.key)); }
+
+function totals() {
+  const secTotals = Object.fromEntries(usedSections().map((s) => [s.key, round2(S.rows.filter((r) => r.section === s.key).reduce((t, r) => t + rowTotal(r), 0))]));
+  const subtotal = round2(Object.values(secTotals).reduce((a, b) => a + b, 0));
+  const discount = round2(-subtotal * num(S.finance.discountPct) / 100);
+  const after = round2(subtotal + discount);
+  const target = num(S.finance.target);
+  const agreed = target > 0 && after > target ? round2(target - after) : 0;
+  const pretax = round2(after + agreed);
+  const tax = round2(pretax * num(S.finance.taxPct) / 100);
+  const total = round2(pretax + tax);
+  const paid = num(S.finance.paid);
+  return { secTotals, subtotal, discount, agreed, tax, total, paid, balance: round2(total - paid) };
+}
+
+function summaryText(key) {
+  const sec = S.sections[key] || {};
+  if (sec.summary && sec.summary.trim()) return sec.summary.trim();
+  const rows = S.rows.filter((r) => r.section === key);
+  const parts = rows.slice(0, 4).map((r) => (r.q !== 1 ? `${r.q} × ` : "") + rowDesc(r).replace(/ — .*$/, ""));
+  return `${SEC[key].name}: ${parts.join("; ")}${rows.length > 4 ? "; and related items" : ""}`;
+}
+
+/* ================= old Lovable blueprints ================= */
+function guessSection(text) {
+  const t = text.toLowerCase();
+  if (/camera|nvr|wi-?fi|mesh|cat ?6|doorbell|poe|network|router|deco/.test(t)) return "lowvolt";
+  if (/solar|panel remove|pv\b|module|micro/.test(t)) return "solar";
+  if (/battery|critical|transfer switch|ats\b|backup/.test(t)) return "battery";
+  if (/light|fixture|switch|dimmer|can\b|fan/.test(t)) return "lighting";
+  if (/labor|travel|mileage|permit|premium|components, conduit/.test(t)) return "labor";
+  if (/outlet|circuit|gfci|receptacle|romex/.test(t)) return "circuits";
+  if (/panel|breaker|service|meter/.test(t)) return "service";
+  return "other";
+}
+function fromLovable(o) {
+  const s = blank();
+  const m = o.meta || {};
+  s.meta.docType = m.documentType === "Quote" ? "Quote" : "Invoice";
+  s.meta.date = m.date || today();
+  s.meta.number = m.invoiceId || "";
+  s.meta.title = /^(Invoice|Quote) for Residential Project$/.test(m.title || "") ? "" : m.title || "";
+  const c = o.client || {};
+  s.client = { name: c.name || "", phone: c.phone || "", email: c.email || "", billing: c.billingAddress || "", site: c.siteAddress && c.siteAddress !== c.billingAddress ? c.siteAddress : "" };
+  const f = o.finance || {};
+  s.finance.discountPct = num(f.discountPct); s.finance.target = num(f.targetPrice); s.finance.draw = !!f.drawSchedule;
+  if (Array.isArray(o.battery?.tierRates)) s.tiers = TIER_DEFAULT.map((d, i) => num(o.battery.tierRates[i]) || d);
+  const add = (section, q, d, u, extra = {}) => { if (q > 0 && (u !== 0 || extra.calc)) s.rows.push({ id: uid(), section, d, q, u, per: "", calc: "", watts: 420, ppw: 3.25, ...extra }); };
+  const a = o.active || {};
+  const e = o.electrical || {};
+  if (a.electrical) {
+    add("service", num(e.sqft), `General electrical rough-in / trim labor — ${e.state || "CA"} (per sq. ft.)`, num(e.sqftRate));
+    if (e.mainPanel) add("service", 1, "Main service panel upgrade — 200A, solar-ready 225A bus", num(e.mainPanelCost));
+    add("service", num(e.subpanels), "Subpanel — 125A with breakers", num(e.subpanelCost));
+    add("service", num(e.conduitFeet), '1.25" PVC conduit run', num(e.conduitRate), { per: "ft" });
+    add("service", num(e.serviceDrops), "Aerial service drop", num(e.serviceDropCost));
+    if (e.meterCollar) {
+      add("service", 1, "Meter collar program — equipment", num(e.meterCollarEquipmentCost));
+      add("service", 1, "Meter collar program — PG&E connection", num(e.meterCollarConnectionCost));
+      add("service", 1, "Meter collar program — PG&E scheduled install", num(e.meterCollarSchedulingCost));
+    }
+    const rolls = { "14/2": 124, "14/3": 165, "12/2": 179, "12/3": 222, "10/2": 308, "10/3": 400, "6/3": 496 };
+    Object.entries(rolls).forEach(([k, p]) => { const r = e.rolls?.[k]; if (r?.on) add("circuits", num(r.qty), k === "6/3" ? "6/3 NM-B Romex — 125 ft heavy circuit run" : `${k} NM-B Romex — 250 ft roll`, p, { per: "roll" }); });
+    add("circuits", num(e.boxes), "Heavy construction device box", num(e.boxCost));
+    Object.entries(e.breakers || {}).forEach(([k, q]) => add("service", num(q), `2-pole ${k} breaker`, 18.24));
+    add("lighting", num(e.canLights), "Recessed can light, installed", 25);
+    add("lighting", num(e.dimmers), "Title 24 dimmer / motion control", 35);
+    add("lighting", num(e.humidity), "Bath humidity sensor control", 85);
+    (e.customItems || []).forEach((i) => add(guessSection(i.name || ""), num(i.qty), String(i.name || ""), num(i.unit)));
+  }
+  if (a.solar) {
+    const arrays = Array.isArray(o.solar?.arrays) ? o.solar.arrays : o.solar ? [o.solar] : [];
+    arrays.forEach((p, i) => {
+      const pre = arrays.length > 1 ? `Array ${i + 1} — ` : "";
+      if (num(p.qty) > 0) {
+        add("solar", num(p.qty), `${pre}Turnkey PV system — priced per watt`, null, { calc: "pv", watts: num(p.module) || 420, ppw: num(p.pricePerWatt) || 3.25 });
+        if (p.racking === "tile") add("solar", num(p.tileMounts), `${pre}Tile roof replacement hook`, 15);
+        if (p.racking === "ground") add("ground", 1, `${pre}Engineered ground-mount frame and site development`, num(p.groundAdder));
+        const path = p.wirePath === "emt" ? ["solar", "Roof conduit run (exterior EMT)"] : p.wirePath === "trench" ? ["ground", "Underground trenching"] : ["solar", "Attic wire run"];
+        add(path[0], num(p.wireFeet), pre + path[1], num(p.wireRate), { per: "ft" });
+      }
+    });
+  }
+  if (a.battery) {
+    const b = o.battery || {};
+    if (b.v2xEvdc) add("battery", 1, "V2X EVDC module", 3618.82);
+    if (num(b.blocks) > 0) {
+      add("battery", num(b.blocks), "SigEnergy 9.04 kWh battery module", null, { calc: "battery" });
+      add("battery", 1, "SigenStor controller / inverter", num(b.controllerCost));
+      add("battery", 1, "Sigen Energy Gateway (LoadHub) smart transfer", num(b.gatewayCost));
+    }
+    if (b.criticalPanel) add("battery", 1, "Critical loads panel build", num(b.criticalPanelCost));
+    (b.relays || []).forEach((r) => add("battery", 1, `Smart circuit relay — ${r.label || "programmed load"}`, num(r.cost)));
+  }
+  return normalize(s);
+}
+
+/* ================= editor rendering ================= */
+const bind = [
+  ["c_name", "client", "name"], ["c_phone", "client", "phone"], ["c_email", "client", "email"], ["c_billing", "client", "billing"], ["c_site", "client", "site"],
+  ["m_date", "meta", "date"], ["m_title", "meta", "title"], ["m_number", "meta", "number"], ["m_scope", "meta", "scope"],
+  ["f_disc", "finance", "discountPct", true], ["f_target", "finance", "target", true], ["f_tax", "finance", "taxPct", true], ["f_paid", "finance", "paid", true],
+  ["f_notes", "finance", "notes"], ["f_terms", "finance", "terms"],
+];
+$("f_terms").innerHTML = TERMS.map((t) => `<option>${esc(t)}</option>`).join("");
+$("m_seq").innerHTML = Array.from({ length: 9 }, (_, i) => `<option value="${i + 1}">${i === 0 ? "1st job" : `job ${i + 1}`}</option>`).join("");
+bind.forEach(([id, grp, key, isNum]) => {
+  $(id).addEventListener("input", (e) => { S[grp][key] = isNum ? num(e.target.value) : e.target.value; changed(false); });
+});
+$("m_seq").addEventListener("change", (e) => { S.meta.seq = num(e.target.value); changed(false); });
+$("f_draw").addEventListener("change", (e) => { S.finance.draw = e.target.checked; changed(false); });
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { S.meta.docType = b.dataset.type; if (S.finance.terms === TERMS[0] && b.dataset.type === "Quote") S.finance.terms = TERMS[3]; changed(true); }));
+
+function fillForm() {
+  bind.forEach(([id, grp, key, isNum]) => { const el = $(id); const v = S[grp][key]; if (document.activeElement !== el) el.value = isNum ? (v ? v : "") : v ?? ""; });
+  $("m_seq").value = String(S.meta.seq);
+  $("f_draw").checked = !!S.finance.draw;
+  $("m_number").placeholder = autoNumber();
+  $("m_title").placeholder = autoTitle();
+  $("titleHint").textContent = "blank = automatic";
+  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.type === S.meta.docType)));
+  $("tiers").innerHTML = S.tiers.map((r, i) => `<label class="f">${TIER_LABEL[i]} ($/kWh)<input type="number" min="0" step="25" data-tier="${i}" value="${r}"></label>`).join("");
+}
+$("tiers").addEventListener("input", (e) => { const i = e.target.dataset.tier; if (i != null) { S.tiers[i] = num(e.target.value) || TIER_DEFAULT[i]; changed(false, true); } });
+
+function renderChips() {
+  $("chips").innerHTML = SECTIONS.map((s) => `<button type="button" class="chip${S.sections[s.key] ? " on" : ""}" data-sec="${s.key}">${S.sections[s.key] ? "✓ " : "+ "}${esc(s.name)}</button>`).join("");
+}
+$("chips").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-sec]")?.dataset.sec; if (!k) return;
+  if (S.sections[k]) { document.getElementById("sec-" + k)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  S.sections[k] = { style: "itemized", summary: "" }; changed(true);
+  requestAnimationFrame(() => document.querySelector(`#sec-${k} select.pick`)?.focus());
+});
+
+function renderSections() {
+  const T = totals();
+  $("secs").innerHTML = SECTIONS.filter((s) => S.sections[s.key]).map((s) => {
+    const rows = S.rows.filter((r) => r.section === s.key);
+    const opts = CATALOG[s.key].map((c, i) => `<option value="${i}">${esc(c.d)}${c.u != null ? " — " + money(c.u) + (c.per ? "/" + c.per : "") : c.calc ? "" : " — set price"}</option>`).join("");
+    const sec = S.sections[s.key];
+    return `<div class="sec" id="sec-${s.key}"><header><h3>${esc(s.name)}</h3>
+      <span class="tot">${money(T.secTotals[s.key] || 0)}</span>
+      <button type="button" class="ico" title="Remove section" data-delsec="${s.key}">✕</button></header>
+      <div class="body">
+      ${rows.length ? `<table class="rows"><thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th style="text-align:right">Total</th><th></th></tr></thead><tbody>
+      ${rows.map((r) => rowEditor(r)).join("")}</tbody></table>` : `<p class="note" style="margin:4px 0">No items yet. Pick one below.</p>`}
+      <div class="addline"><select class="pick" data-sec="${s.key}" aria-label="Add item to ${esc(s.name)}"><option value="">Add an item from the ${esc(s.name)} list…</option>${opts}<option value="custom">Custom item…</option></select></div>
+      <div class="secopts"><span>On the document:</span>
+        <label><input type="radio" name="st-${s.key}" data-style="${s.key}" value="itemized"${sec.style !== "summary" ? " checked" : ""}> every item</label>
+        <label><input type="radio" name="st-${s.key}" data-style="${s.key}" value="summary"${sec.style === "summary" ? " checked" : ""}> one summary line</label>
+        ${sec.style === "summary" ? `<input type="text" data-summary="${s.key}" placeholder="${esc(summaryText(s.key))}" value="${esc(sec.summary || "")}">` : ""}
+      </div></div></div>`;
+  }).join("");
+}
+
+function rowEditor(r) {
+  const unit = rowUnit(r);
+  const priceCell = r.calc
+    ? `<div style="padding-top:8px">${money(unit)}</div>`
+    : `<input type="number" step="0.01" min="0" data-f="u" data-id="${r.id}" value="${r.u == null ? "" : r.u}" placeholder="set price">${r.per ? `<div class="hint">per ${esc(r.per)}</div>` : ""}`;
+  const calc = r.calc === "pv"
+    ? `<div class="calc">Module watts <input type="number" data-f="watts" data-id="${r.id}" value="${r.watts}"> $/watt <input type="number" step="0.05" data-f="ppw" data-id="${r.id}" value="${r.ppw}"> <span>${(r.q * r.watts / 1000).toFixed(2)} kW DC</span></div>`
+    : r.calc === "battery" ? `<div class="calc">${(r.q * BATTERY_KWH).toFixed(2)} kWh at $${batteryRate(r.q, S.tiers)}/kWh (tier set by number of blocks)</div>` : "";
+  return `<tr data-row="${r.id}">
+    <td class="d">${r.calc ? `<div style="padding-top:8px">${esc(rowDesc(r))}</div>` : `<input data-f="d" data-id="${r.id}" value="${esc(r.d)}">`}${calc}${r.u == null && !r.calc ? `<div class="warn">No price yet (prints as “Included”)</div>` : ""}</td>
+    <td class="n"><input type="number" step="any" min="0" data-f="q" data-id="${r.id}" value="${r.q}" aria-label="Quantity"></td>
+    <td class="u">${priceCell}</td>
+    <td class="t" data-tot="${r.id}">${money(rowTotal(r))}</td>
+    <td class="x"><button type="button" class="ico" data-mv="-1" data-id="${r.id}" title="Move up">↑</button> <button type="button" class="ico" data-mv="1" data-id="${r.id}" title="Move down">↓</button> <button type="button" class="ico" data-del="${r.id}" title="Remove">✕</button></td></tr>`;
+}
+
+$("secs").addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.matches("select.pick") && t.value) {
+    const k = t.dataset.sec;
+    if (t.value === "custom") S.rows.push({ id: uid(), section: k, d: "", q: 1, u: null, per: "", calc: "", watts: 420, ppw: 3.25 });
+    else { const c = CATALOG[k][+t.value]; S.rows.push({ id: uid(), section: k, d: c.d, q: c.q ?? 1, u: c.calc ? null : c.u, per: c.per || "", calc: c.calc || "", watts: c.watts || 420, ppw: c.ppw || 3.25 }); }
+    changed(true);
+    const last = S.rows[S.rows.length - 1];
+    requestAnimationFrame(() => document.querySelector(`[data-id="${last.id}"][data-f="${last.d ? (last.u == null && !last.calc ? "u" : "q") : "d"}"]`)?.focus());
+  }
+  if (t.dataset.style) { S.sections[t.dataset.style].style = t.value; changed(true); }
+  if (t.dataset.f && t.dataset.f !== "d") renderRowsKeepFocus();
+});
+$("secs").addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.dataset.summary) { S.sections[t.dataset.summary].summary = t.value; changed(false); return; }
+  const r = S.rows.find((x) => x.id === t.dataset.id); if (!r || !t.dataset.f) return;
+  const f = t.dataset.f;
+  if (f === "d") r.d = t.value;
+  else if (f === "u") r.u = t.value === "" ? null : num(t.value);
+  else r[f] = num(t.value);
+  // live-update this row and section totals without rebuilding inputs (keeps focus)
+  const cell = document.querySelector(`[data-tot="${r.id}"]`); if (cell) cell.textContent = money(rowTotal(r));
+  const T = totals(); document.querySelectorAll(".sec").forEach((el) => { const k = el.id.slice(4); el.querySelector(".tot").textContent = money(T.secTotals[k] || 0); });
+  changed(false);
+});
+function renderRowsKeepFocus() { const a = document.activeElement; const sel = a?.dataset?.id ? `[data-id="${a.dataset.id}"][data-f="${a.dataset.f}"]` : null; renderSections(); if (sel) document.querySelector(sel)?.focus(); }
+$("secs").addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.del) { S.rows = S.rows.filter((r) => r.id !== t.dataset.del); changed(true); }
+  if (t.dataset.mv) {
+    const i = S.rows.findIndex((r) => r.id === t.dataset.id); const sec = S.rows[i].section; const dir = +t.dataset.mv;
+    let j = i + dir; while (j >= 0 && j < S.rows.length && S.rows[j].section !== sec) j += dir;
+    if (j >= 0 && j < S.rows.length) { [S.rows[i], S.rows[j]] = [S.rows[j], S.rows[i]]; changed(true); }
+  }
+  if (t.dataset.delsec) {
+    const k = t.dataset.delsec; const n = S.rows.filter((r) => r.section === k).length;
+    if (n && !confirm(`Remove ${SEC[k].name} and its ${n} item${n > 1 ? "s" : ""}?`)) return;
+    S.rows = S.rows.filter((r) => r.section !== k); delete S.sections[k]; changed(true);
+  }
+});
+
+/* ================= the document ================= */
+function renderDoc() {
+  const T = totals();
+  const used = usedSections();
+  const multi = used.length > 1;
+  const isQuote = S.meta.docType === "Quote";
+  const c = S.client;
+  const showSite = c.site && c.site.trim() !== c.billing.trim();
+  let body = "";
+  used.forEach((s) => {
+    const rows = S.rows.filter((r) => r.section === s.key);
+    if (multi) body += `<tr class="sh"><td colspan="4">${esc(s.name)}</td></tr>`;
+    if (S.sections[s.key]?.style === "summary") {
+      body += `<tr><td>${esc(summaryText(s.key))}</td><td class="r qty">1</td><td class="r unit">${money(T.secTotals[s.key])}</td><td class="r amt">${money(T.secTotals[s.key])}</td></tr>`;
+    } else {
+      rows.forEach((r) => { const inc = r.u == null && !r.calc; body += `<tr><td>${esc(rowDesc(r)) || "&nbsp;"}</td><td class="r qty">${+r.q.toFixed(2)}${r.per ? ` <span style="color:var(--m);font-size:8.5pt">${esc(r.per)}</span>` : ""}</td><td class="r unit">${inc ? "—" : money(rowUnit(r))}</td><td class="r amt">${inc ? "Included" : money(rowTotal(r))}</td></tr>`; });
+      if (multi && rows.length > 1) body += `<tr class="ss"><td colspan="3" class="r">${esc(s.name)} subtotal</td><td class="r">${money(T.secTotals[s.key])}</td></tr>`;
+    }
+  });
+  const notes = [S.finance.notes.trim(), isQuote ? `This quote is valid for 30 days, through ${fmtDate(addDays(S.meta.date || today(), 30))}.` : ""].filter(Boolean).join("\n\n");
+  $("doc").innerHTML = `
+  <div class="hd">
+    <div class="co"><img src="${CO.logo}" alt="Pie Solar"><div><b>${esc(CO.name)}</b><span>${esc(CO.addr)}<br>${esc(CO.phone)} · ${esc(CO.email)}</span></div></div>
+    <div class="dt"><div class="k">${isQuote ? "QUOTE" : "INVOICE"}</div><table>
+      <tr><td>No.</td><td>${esc(docNumber())}</td></tr>
+      <tr><td>Date</td><td>${esc(fmtDate(S.meta.date))}</td></tr>
+      ${isQuote ? `<tr><td>Valid until</td><td>${esc(fmtDate(addDays(S.meta.date || today(), 30)))}</td></tr>` : `<tr><td>Terms</td><td>${esc(S.finance.terms)}</td></tr>`}
+    </table></div>
+  </div>
+  <div class="ttl">${esc(docTitle())}</div>
+  <div class="who">
+    <div><div class="lab">${isQuote ? "Prepared for" : "Bill to"}</div><div class="nm">${esc(c.name || "—")}</div><p>${esc(c.billing)}</p><p>${esc([fmtPhone(c.phone), c.email].filter(Boolean).join(" · "))}</p></div>
+    ${showSite ? `<div><div class="lab">Job address</div><p>${esc(c.site)}</p></div>` : "<div></div>"}
+  </div>
+  ${S.meta.scope.trim() ? `<div class="lab">Scope of work</div><div class="scope">${esc(S.meta.scope.trim())}</div>` : ""}
+  <table class="it"><thead><tr><th>Description</th><th class="r qty">Qty</th><th class="r unit">Unit price</th><th class="r amt">Amount</th></tr></thead>
+  <tbody>${body || `<tr><td colspan="4" class="empty">Add a section and pick items to fill in this ${S.meta.docType.toLowerCase()}.</td></tr>`}</tbody></table>
+  <div class="low">
+    <div class="notes">${notes ? `<div class="lab">Notes</div>${esc(notes)}` : ""}</div>
+    <table class="tt">
+      ${T.discount || T.agreed || T.tax ? `<tr><td>Subtotal</td><td>${money(T.subtotal)}</td></tr>` : ""}
+      ${T.discount ? `<tr><td>Discount (${num(S.finance.discountPct)}%)</td><td>${money(T.discount)}</td></tr>` : ""}
+      ${T.agreed ? `<tr><td>Agreed discount to match total price of ${money(num(S.finance.target))}</td><td>${money(T.agreed)}</td></tr>` : ""}
+      ${T.tax ? `<tr><td>Sales tax (${num(S.finance.taxPct)}%)</td><td>${money(T.tax)}</td></tr>` : ""}
+      <tr class="grand"><td>Total</td><td>${money(T.total)}</td></tr>
+      ${T.paid ? `<tr><td>Payments received</td><td>${money(-T.paid)}</td></tr>` : ""}
+      ${!isQuote ? `<tr class="bal"><td>Balance due</td><td>${money(T.balance)}</td></tr>` : ""}
+    </table>
+  </div>
+  ${S.finance.draw ? `<div class="draw"><div><b>Payment 1 — ${money(T.total * 0.6)}</b><br>60% due at rough-in / equipment delivery</div><div><b>Payment 2 — ${money(T.total * 0.4)}</b><br>40% due at final inspection / utility permission to operate</div></div>` : ""}
+  ${isQuote ? `<div class="sign"><div>Accepted by (signature)</div><div>Date</div></div>` : ""}
+  <div class="ft">Questions about this ${S.meta.docType.toLowerCase()}? ${esc(CO.contact)} · ${esc(CO.phone)} · ${esc(CO.email)}<b>THANK YOU FOR YOUR BUSINESS!</b></div>`;
+}
+
+function changed(full, rowsToo) {
+  persist();
+  fillForm();
+  if (full) { renderChips(); renderSections(); } else if (rowsToo) renderRowsKeepFocus();
+  renderDoc();
+}
+
+/* ================= files ================= */
+function fileStem() {
+  const who = slug(S.client.name) || "Customer";
+  const where = slug(street(jobAddress()));
+  return [docNumber(), S.meta.docType, who, where].filter(Boolean).join("_");
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
+
+$("bSave").addEventListener("click", () => {
+  const T = totals();
+  const out = {
+    summary: {
+      type: S.meta.docType, number: docNumber(), title: docTitle(), date: S.meta.date,
+      customer: S.client.name, jobAddress: jobAddress(), billingAddress: S.client.billing,
+      sections: usedSections().map((s) => `${s.name}: ${money(T.secTotals[s.key])}`),
+      lineItems: S.rows.length, total: T.total, balanceDue: T.balance, savedAt: new Date().toISOString(),
+    },
+    ...S,
+  };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+  a.download = fileStem() + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("Saved " + a.download);
+});
+
+$("bPdf").addEventListener("click", () => {
+  const old = document.title; document.title = fileStem();
+  window.print();
+  setTimeout(() => (document.title = old), 500);
+});
+
+$("bNew").addEventListener("click", () => {
+  const same = S.client.name && confirm(`Start a new ${S.meta.docType.toLowerCase()} for ${S.client.name}?\n\nOK keeps the customer, Cancel starts from a blank page.`);
+  if (!same && S.rows.length && !confirm("Clear everything and start blank? Save the job file first if you need it.")) return;
+  const keep = S.client, type = S.meta.docType, prevNum = docNumber(), tiers = S.tiers;
+  S = blank(); S.tiers = tiers; S.meta.docType = type;
+  if (same) { S.client = { ...keep }; if (autoNumber() === prevNum) S.meta.seq = 2; }
+  changed(true); window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+function openFile(file) {
+  if (!file) return;
+  file.text().then((txt) => {
+    let j; try { j = JSON.parse(txt); } catch { alert("That file isn't a job file."); return; }
+    if (j && j.version === 2 && Array.isArray(j.rows)) S = normalize(j);
+    else if (j && (j.electrical || j.active || j.meta?.invoiceId)) S = fromLovable(j);
+    else { alert("That file isn't a Pie Solar job file."); return; }
+    changed(true); toast(`Opened ${docTitle()}`);
+  });
+}
+$("file").addEventListener("change", (e) => { openFile(e.target.files[0]); e.target.value = ""; });
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("on"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("on"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("on"); openFile(e.dataTransfer.files[0]); });
+
+changed(true);
+window.PIE = { get state() { return S; }, set state(v) { S = normalize(v); changed(true); }, totals, docNumber, docTitle, fileStem, fromLovable, normalize };
+</script>
+</body>
+</html>

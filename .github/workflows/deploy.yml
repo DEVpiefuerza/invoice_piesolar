@@ -1,0 +1,23 @@
+# Uploads the invoice & quote builder (site/) to piesolar.com/tools/invoice/ on every push to main.
+# Needs repo secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD (the same cPanel FTP account as piesolar-site, rooted at public_html).
+# The Lovable app in src/ is left as it was and is not deployed by this workflow.
+name: Deploy to piesolar.com/tools/invoice
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./site/
+          server-dir: ./tools/invoice/
