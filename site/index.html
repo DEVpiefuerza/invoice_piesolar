@@ -118,6 +118,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 #doc .ft b{display:block;color:var(--b);letter-spacing:.14em;font-size:8.5pt;margin-top:3px}
 #doc .empty{padding:30px;text-align:center;color:var(--m)}
 
+#doc.compact{font-size:9pt;line-height:1.3}
+#doc.compact table.it td{padding:2.5px 6px}
+#doc.compact table.it tr.sh td{padding-top:5px;padding-bottom:2px;font-size:8pt}
+#doc.compact table.it thead th{padding:5px 6px}
+#doc.compact .co img{width:1in}#doc.compact .ttl{margin:10px 0 6px;font-size:13pt}
+#doc.compact .hd{padding-bottom:10px}
+.kit summary b{font-weight:700}
+.kit td.ksec{width:170px;font-size:12px;color:var(--mut)}
+.kit td.q{width:90px}
 @media print{
   @page{size:letter;margin:.45in .5in}
   body{background:#fff!important}
@@ -127,6 +136,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
   #doc{width:auto;min-height:0;padding:0;box-shadow:none}
 }
 </style>
+<style id="pageStyle"></style>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -170,6 +180,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 
   <section class="panel">
     <h2>Sections <span class="hint">tap a section to add it, then pick items from its list</span></h2>
+    <div class="addline" style="margin:0 0 12px"><select id="kitPick" aria-label="Add a preset"></select></div>
     <div class="chips" id="chips"></div>
     <div id="secs"></div>
   </section>
@@ -181,6 +192,13 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
     <div id="prices"></div>
   </section>
 
+  <section class="panel pl kit" id="kitPanel">
+    <h2>Presets <span class="hint">bundles of items you add to a job in one step</span></h2>
+    <p class="note" style="margin-bottom:6px">A preset holds items and quantities. When you add it to a job, each item takes its price from your Price list, so price changes carry through. Open a preset to change quantities, add or remove items, rename it or delete it. Presets are saved and exported with the price list.</p>
+    <div class="btns"><button class="btn alt" type="button" id="kFromJob">Save this job's items as a new preset</button><button class="btn alt" type="button" id="kNew">New empty preset</button><button class="btn alt" type="button" id="kReset">Restore built-in presets</button></div>
+    <div id="kits"></div>
+  </section>
+
   <section class="panel">
     <h2>Totals, terms &amp; payments</h2>
     <div class="grid2">
@@ -189,6 +207,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
       <label class="f">Sales tax % <span class="hint">0 hides it</span><input id="f_tax" type="number" min="0" step="0.25"></label>
       <label class="f">Payments received ($)<input id="f_paid" type="number" min="0" step="50"></label>
       <label class="f">Terms<select id="f_terms"></select></label>
+      <label class="f">Layout <span class="hint">compact fits about twice the lines per page</span><select id="m_density"><option value="auto">Automatic (compact past 18 lines)</option><option value="comfortable">Roomy</option><option value="compact">Compact</option></select></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input id="f_draw" type="checkbox" style="width:auto"> Show 60 / 40 draw schedule</label>
     </div>
     <label class="f" style="margin-top:12px">Notes printed on the document<textarea id="f_notes"></textarea></label>
@@ -367,18 +386,21 @@ const DEFAULT_CATALOG = {
 
 /* ================= price list (global defaults, saved in this browser) ================= */
 const PB_KEY = "pie-invoice-pricebook";
-let PB = { over: {}, added: [] }; // loaded at start-up, after the helpers exist
+let PB = { over: {}, added: [], kits: [] }; // loaded at start-up, after the helpers exist
 /* PB.over[key] = { u?, d?, per?, hidden? } changes to a built-in item (key = section|built-in description)
    PB.added = [{ id, section, d, u, per }] items you created */
 function migratePB(j) {
   const over = j.over && typeof j.over === "object" ? j.over : {};
   if (j.prices && typeof j.prices === "object") Object.entries(j.prices).forEach(([k, u]) => { over[k] = { ...(over[k] || {}), u }; }); // v1 files
   const added = Array.isArray(j.added) ? j.added.filter((a) => a && SEC[a.section] && a.d).map((a) => ({ id: a.id || uid(), section: a.section, d: String(a.d), u: a.u ?? null, per: a.per || "" })) : [];
-  return { over, added };
+  const kits = Array.isArray(j.kits) ? j.kits.filter((k) => k && Array.isArray(k.items)).map((k) => ({ id: k.id || uid(), name: String(k.name || "Preset"), items: k.items.filter((i) => i && SEC[i.section] && i.d) })) : null;
+  return { over, added, kits };
 }
 function loadPB() {
-  try { const j = JSON.parse(localStorage.getItem(PB_KEY) || "null"); if (j && (j.over || j.prices || j.added)) return migratePB(j); } catch {}
-  return { over: {}, added: [] };
+  let pb = { over: {}, added: [], kits: null };
+  try { const j = JSON.parse(localStorage.getItem(PB_KEY) || "null"); if (j && (j.over || j.prices || j.added || j.kits)) pb = migratePB(j); } catch {}
+  if (!pb.kits) pb.kits = defaultKits();
+  return pb;
 }
 function savePB() { try { localStorage.setItem(PB_KEY, JSON.stringify({ app: "pie-solar-pricebook", v: 2, ...PB })); } catch {} }
 const pkey = (sec, d) => sec + "|" + d;
@@ -414,6 +436,54 @@ function rowFromCatalog(sec, c) {
   return { id: uid(), section: sec, d: c.d, q: c.q ?? 1, u: c.calc ? null : c.u, per: c.per || "", calc: c.calc || "", watts: c.watts || 420, ppw: c.ppw || 3.25 };
 }
 
+/* ================= presets ================= */
+// [section, start of the item's description in DEFAULT_CATALOG, qty, fallback price if the list has none]
+const DEFAULT_KITS = [
+  { name: "Rough-in — new construction / ADU", items: [
+    ["service", "Main panel — Square D", 1], ["service", "Subpanel — 125A, 20-space", 2], ["service", "Subpanel passthrough", 1],
+    ["service", "Surge protective device", 2], ["service", "Aerial service drop mast", 1], ["service", '1.25" Schedule 40', 1],
+    ["service", "Circuit breaker — 2-pole 15A", 4], ["service", "Circuit breaker — 2-pole 20A", 8], ["service", "Circuit breaker — 2-pole 30A", 4],
+    ["service", "Circuit breaker — 2-pole 50A", 2], ["service", "Solar interconnection breaker", 1], ["service", "Subpanel feeder breaker", 1],
+    ["circuits", "Steel nail plates", 2], ["circuits", "New construction electrical box", 85],
+    ["circuits", "14/2 NM-B", 3], ["circuits", "14/3 NM-B", 1], ["circuits", "12/2 NM-B", 2], ["circuits", "12/3 NM-B", 2],
+    ["circuits", "10/2 NM-B", 1], ["circuits", "10/3 NM-B", 1], ["circuits", "6/3 NM-B", 2], ["circuits", "Hardwired interconnected smoke", 4],
+    ["lowvolt", "Low-voltage media pack", 1],
+    ["labor", "Rough-in labor", 1, 6800], ["labor", "Inspection coordination", 1],
+  ] },
+  { name: "Final trim — new construction / ADU", items: [
+    ["lighting", "Title 24 high-efficacy recessed", 18], ["lighting", "Title 24 dimmer", 4], ["lighting", "Bathroom fan humidity", 2],
+    ["lighting", "Exterior decorative wall sconce", 4, 75], ["lowvolt", "Media finishes", 1],
+    ["labor", "Final trim labor", 1, 4100],
+  ] },
+  { name: "Solar install — roof, microinverters (10 panels)", items: [
+    ["solar", "SunPower 420W", 10], ["solar", "Enphase IQ7A", 10], ["solar", "Enphase IQ Combiner", 1], ["solar", "Q-Cable trunk connection", 10],
+    ["solar", "Q-Cable trunk wire", 20], ["solar", "Racking rail", 4], ["solar", "Module mid clamp", 16], ["solar", "Module end clamp", 8],
+    ["solar", "Rail grounding lug", 2], ["solar", "Roof attachment", 12], ["solar", "Rooftop junction box", 1], ["solar", "Roof conduit run", 30],
+    ["solar", "THHN conductor", 150], ["solar", "Bare copper", 20], ["solar", "PV AC disconnect", 1], ["service", "Solar interconnection breaker", 1],
+    ["labor", "Plansets, engineering", 1], ["labor", "Install crew labor", 16],
+  ] },
+  { name: "Battery install — SigEnergy with critical loads panel", items: [
+    ["battery", "SigEnergy 9.04", 2], ["battery", "SigenStor controller", 1], ["battery", "Sigen Energy Gateway", 1],
+    ["battery", "Critical loads panel build", 1], ["battery", "2-pole breaker (backup panel)", 4], ["battery", "Critical load circuit moved", 6],
+    ["battery", "Surge protective device", 1], ["labor", "Install crew labor", 8],
+  ] },
+];
+function defaultKits() {
+  return DEFAULT_KITS.map((k) => ({ id: uid(), name: k.name, items: k.items.map(([sec, start, q, fb]) => {
+    const c = DEFAULT_CATALOG[sec].find((x) => x.d.startsWith(start));
+    if (!c) { console.warn("preset item not found", sec, start); return null; }
+    return { section: sec, d: c.d, q, u: c.u ?? fb ?? null, per: c.per || "", calc: c.calc || "", watts: c.watts || 420, ppw: c.ppw || 3.25 };
+  }).filter(Boolean) }));
+}
+/* a preset item becomes a job row priced from the current list (or its own saved price if the list has none) */
+function rowFromKitItem(i) {
+  const lp = i.calc ? undefined : listPrice(i.section, i.d);
+  return { id: uid(), section: i.section, d: i.d, q: num(i.q), u: i.calc ? null : lp != null ? lp : i.u ?? null, per: i.per || "", calc: i.calc || "", watts: i.watts || 420, ppw: i.ppw || 3.25 };
+}
+function addKitToJob(kit) {
+  kit.items.forEach((i) => { S.rows.push(rowFromKitItem(i)); if (!S.sections[i.section]) S.sections[i.section] = { style: "itemized", summary: "" }; });
+}
+
 const BATTERY_KWH = 9.04;
 const TIER_DEFAULT = [1200, 1100, 1000, 900, 800];
 const TIER_LABEL = ["1 block", "2 blocks", "3 blocks", "4 blocks", "5+ blocks"];
@@ -421,6 +491,7 @@ const TERMS = ["Due on receipt", "Net 15", "Net 30", "50% deposit, balance on co
 
 /* ================= helpers ================= */
 const $ = (id) => document.getElementById(id);
+const cssStr = (s) => String(s).replace(/[\\"\n]/g, " ");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const money = (n) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -437,7 +508,7 @@ const batteryRate = (blocks, rates) => { const i = blocks <= 1 ? 0 : Math.min(bl
 /* ================= state ================= */
 const blank = () => ({
   app: "pie-solar-invoice", version: 2,
-  meta: { docType: "Invoice", date: today(), title: "", number: "", seq: 1, scope: "" },
+  meta: { docType: "Invoice", date: today(), title: "", number: "", seq: 1, scope: "", density: "auto" },
   client: { name: "", phone: "", email: "", billing: "", site: "" },
   sections: {},           // key -> { style: "itemized" | "summary", summary: "" }
   rows: [],               // { id, section, d, q, u, per, calc, watts, ppw }
@@ -478,13 +549,14 @@ const rowTotal = (r) => round2(r.q * rowUnit(r));
 
 function autoNumber() {
   const [y, m, d] = (S.meta.date || today()).split("-");
-  const addr = S.client.site || S.client.billing;
+  const addr = jobAddress();
   const house = (addr.match(/\d+/) || [""])[0];
   const tag = house || (S.client.name.split(/\s+/).map((w) => w[0] || "").join("").toUpperCase()) || "0000";
   return `PIE-${y.slice(2)}${m}${d}-${tag}${S.meta.seq > 1 ? "-" + S.meta.seq : ""}`;
 }
 const docNumber = () => S.meta.number.trim() || autoNumber();
-const jobAddress = () => S.client.site || S.client.billing;
+const isPOBox = (a) => /^\s*p\.?\s*o\.?\s*box/i.test(a || "");
+const jobAddress = () => S.client.site || (isPOBox(S.client.billing) ? "" : S.client.billing);
 function autoTitle() {
   const where = street(jobAddress());
   return `${S.meta.docType} for ${where || S.client.name || "Residential Project"}`;
@@ -602,6 +674,11 @@ bind.forEach(([id, grp, key, isNum]) => {
   $(id).addEventListener("input", (e) => { S[grp][key] = isNum ? num(e.target.value) : e.target.value; changed(false); });
 });
 $("m_seq").addEventListener("change", (e) => { S.meta.seq = num(e.target.value); changed(false); });
+$("m_density").addEventListener("change", (e) => { S.meta.density = e.target.value; changed(false); });
+$("kitPick").addEventListener("change", (e) => {
+  const kit = PB.kits.find((k) => k.id === e.target.value); e.target.value = ""; if (!kit) return;
+  addKitToJob(kit); changed(true); toast(`Added ${kit.items.length} items from “${kit.name}”`);
+});
 $("f_draw").addEventListener("change", (e) => { S.finance.draw = e.target.checked; changed(false); });
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { S.meta.docType = b.dataset.type; if (S.finance.terms === TERMS[0] && b.dataset.type === "Quote") S.finance.terms = TERMS[3]; changed(true); }));
 
@@ -609,6 +686,7 @@ function fillForm() {
   bind.forEach(([id, grp, key, isNum]) => { const el = $(id); const v = S[grp][key]; if (document.activeElement !== el) el.value = isNum ? (v ? v : "") : v ?? ""; });
   $("m_seq").value = String(S.meta.seq);
   $("f_draw").checked = !!S.finance.draw;
+  $("m_density").value = S.meta.density || "auto";
   $("m_number").placeholder = autoNumber();
   $("m_title").placeholder = autoTitle();
   $("titleHint").textContent = "blank = automatic";
@@ -694,7 +772,7 @@ $("secs").addEventListener("input", (e) => {
   else r[f] = num(t.value);
   // live-update this row and section totals without rebuilding inputs (keeps focus)
   const cell = document.querySelector(`[data-tot="${r.id}"]`); if (cell) cell.textContent = money(rowTotal(r));
-  const T = totals(); document.querySelectorAll(".sec").forEach((el) => { const k = el.id.slice(4); el.querySelector(".tot").textContent = money(T.secTotals[k] || 0); });
+  const T = totals(); document.querySelectorAll("#secs .sec").forEach((el) => { const k = el.id.slice(4); el.querySelector(".tot").textContent = money(T.secTotals[k] || 0); });
   changed(false);
 });
 function renderRowsKeepFocus() { const a = document.activeElement; const sel = a?.dataset?.id ? `[data-id="${a.dataset.id}"][data-f="${a.dataset.f}"]` : null; renderSections(); if (sel) document.querySelector(sel)?.focus(); }
@@ -755,7 +833,7 @@ function renderPrices() {
   }).join("");
 }
 const plItem = (id) => { const [sec, i] = id.split("|"); return [sec, catalogAll(sec)[+i]]; };
-function afterPB(msg) { savePB(); renderPrices(); keepPanelInPlace(() => { renderChips(); renderSections(); }); if (msg) toast(msg); }
+function afterPB(msg) { savePB(); renderPrices(); renderKits(); keepPanelInPlace(() => { renderChips(); renderSections(); }); if (msg) toast(msg); }
 function keepPanelInPlace(fn) { const el = $("pricePanel"); const before = el.getBoundingClientRect().top; fn(); window.scrollBy(0, el.getBoundingClientRect().top - before); }
 
 $("prices").addEventListener("toggle", (e) => { const k = e.target.dataset?.pl; if (k) e.target.open ? openPL.add(k) : openPL.delete(k); }, true);
@@ -815,15 +893,66 @@ $("pExport").addEventListener("click", () => {
   a.download = `Pie-Solar-price-list_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast("Saved " + a.download);
 });
-function importPB(j) { PB = migratePB(j); afterPB("Price list loaded"); }
+function importPB(j) { const m = migratePB(j); if (!m.kits) m.kits = PB.kits; PB = m; afterPB("Price list loaded"); }
 $("pFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) f.text().then((t) => { try { const j = JSON.parse(t); if (j.app === "pie-solar-pricebook") importPB(j); else alert("That isn't a price list file."); } catch { alert("That isn't a price list file."); } }); });
-$("pReset").addEventListener("click", () => { if (confirm("Put every price back to the built-in prices and remove your own items?")) { PB = { over: {}, added: [] }; afterPB("Back to built-in prices"); } });
+$("pReset").addEventListener("click", () => { if (confirm("Put every price back to the built-in prices and remove your own items?")) { PB = { over: {}, added: [], kits: PB.kits }; afterPB("Back to built-in prices"); } });
+
+/* ================= presets panel ================= */
+const openKits = new Set();
+function kitEstimate(kit) { return round2(kit.items.reduce((t, i) => { const r = rowFromKitItem(i); return t + r.q * (r.calc === "battery" ? round2(BATTERY_KWH * batteryRate(r.q, S.tiers)) : r.calc === "pv" ? r.watts * r.ppw : r.u ?? 0); }, 0)); }
+function allItemOptions() {
+  return SECTIONS.map((s) => `<optgroup label="${esc(s.name)}">${catalog(s.key).map((c, i) => `<option value="${s.key}|${i}">${esc(c.d)}</option>`).join("")}</optgroup>`).join("");
+}
+function renderKits() {
+  $("kitPick").innerHTML = `<option value="">Add a preset to this job (rough-in, solar, battery…)</option>` + PB.kits.map((k) => `<option value="${k.id}">${esc(k.name)} — ${k.items.length} items</option>`).join("");
+  const opts = allItemOptions();
+  $("kits").innerHTML = PB.kits.length ? PB.kits.map((k) => `<details data-kit="${k.id}"${openKits.has(k.id) ? " open" : ""}><summary><b>${esc(k.name)}</b> <span class="hint">${k.items.length} items · about ${money(kitEstimate(k))} at today's prices</span></summary>
+    <p style="margin:2px 0 6px"><button type="button" class="mini" data-kadd="${k.id}">+ Add to job</button> · <button type="button" class="mini" data-kren="${k.id}">Rename</button> · <button type="button" class="mini" data-kdup="${k.id}">Duplicate</button> · <button type="button" class="mini" data-krep="${k.id}">Replace items with this job's items</button> · <button type="button" class="mini" data-kdel="${k.id}">Delete preset</button></p>
+    <table>${k.items.map((i, n) => `<tr><td class="ksec">${esc(SEC[i.section].name)}</td><td>${esc(i.d)}${i.per ? ` <span class="hint">per ${esc(i.per)}</span>` : ""}</td>
+      <td class="q"><input type="number" step="any" min="0" data-kq="${k.id}|${n}" value="${i.q}" aria-label="Quantity"></td>
+      <td style="width:90px;white-space:nowrap;text-align:right"><button type="button" class="ico" data-kmv="${k.id}|${n}|-1" title="Move up">↑</button> <button type="button" class="ico" data-kmv="${k.id}|${n}|1" title="Move down">↓</button> <button type="button" class="ico" data-kx="${k.id}|${n}" title="Remove from preset">✕</button></td></tr>`).join("")}</table>
+    <div class="addline" style="margin:4px 0 8px"><select data-kpick="${k.id}" aria-label="Item to add to ${esc(k.name)}"><option value="">Add an item from your price list…</option>${opts}</select>
+      <input type="number" step="any" min="0" value="1" data-kpq="${k.id}" style="max-width:90px" aria-label="Quantity"><button class="btn alt" type="button" data-kitemadd="${k.id}" style="min-height:38px;padding:0 14px;font-size:14px">Add to preset</button></div>
+  </details>`).join("") : `<p class="note">No presets. Build a job and use “Save this job's items as a new preset”.</p>`;
+}
+const kitById = (id) => PB.kits.find((k) => k.id === id);
+function afterKits(msg) { savePB(); renderKits(); if (msg) toast(msg); }
+$("kits").addEventListener("toggle", (e) => { const k = e.target.dataset?.kit; if (k) e.target.open ? openKits.add(k) : openKits.delete(k); }, true);
+$("kits").addEventListener("input", (e) => { const v = e.target.dataset.kq; if (!v) return; const [id, n] = v.split("|"); kitById(id).items[+n].q = num(e.target.value); savePB(); });
+$("kits").addEventListener("change", (e) => { if (e.target.dataset.kq) renderKits(); });
+$("kits").addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return; const ds = t.dataset;
+  if (ds.kadd) { const k = kitById(ds.kadd); const el = $("kitPanel"); const top = el.getBoundingClientRect().top; addKitToJob(k); changed(true); window.scrollBy(0, el.getBoundingClientRect().top - top); toast(`Added ${k.items.length} items from “${k.name}”`); }
+  if (ds.kren) { const k = kitById(ds.kren); const name = prompt("Preset name", k.name); if (name && name.trim()) { k.name = name.trim(); afterKits("Preset renamed"); } }
+  if (ds.kdup) { const k = kitById(ds.kdup); const copy = { id: uid(), name: k.name + " (copy)", items: k.items.map((i) => ({ ...i })) }; PB.kits.splice(PB.kits.indexOf(k) + 1, 0, copy); openKits.add(copy.id); afterKits("Preset copied"); }
+  if (ds.krep) { const k = kitById(ds.krep); if (!S.rows.length) { alert("This job has no items yet."); return; } if (confirm(`Replace the ${k.items.length} items in “${k.name}” with this job's ${S.rows.length} items and quantities?`)) { k.items = S.rows.map(kitItemFromRow); afterKits("Preset updated"); } }
+  if (ds.kdel) { const k = kitById(ds.kdel); if (confirm(`Delete the preset “${k.name}”? Jobs that used it keep their items.`)) { PB.kits = PB.kits.filter((x) => x !== k); afterKits("Preset deleted"); } }
+  if (ds.kx) { const [id, n] = ds.kx.split("|"); kitById(id).items.splice(+n, 1); afterKits(); }
+  if (ds.kmv) { const [id, n, dir] = ds.kmv.split("|"); const it = kitById(id).items; const i = +n, j = i + +dir; if (j >= 0 && j < it.length) { [it[i], it[j]] = [it[j], it[i]]; afterKits(); } }
+  if (ds.kitemadd) {
+    const id = ds.kitemadd, sel = $("kits").querySelector(`[data-kpick="${id}"]`); if (!sel.value) { sel.focus(); return; }
+    const [sec, i] = sel.value.split("|"); const c = catalog(sec)[+i]; const q = num($("kits").querySelector(`[data-kpq="${id}"]`).value) || 1;
+    kitById(id).items.push({ section: sec, d: c.d, q, u: c.u ?? null, per: c.per || "", calc: c.calc || "", watts: c.watts || 420, ppw: c.ppw || 3.25 });
+    afterKits(`Added to preset: ${c.d}`);
+  }
+});
+const kitItemFromRow = (r) => ({ section: r.section, d: r.d, q: r.q, u: r.u, per: r.per || "", calc: r.calc || "", watts: r.watts, ppw: r.ppw });
+$("kFromJob").addEventListener("click", () => {
+  if (!S.rows.length) { alert("Add some items to this job first."); return; }
+  const name = prompt("Name for the new preset", docTitle()); if (!name || !name.trim()) return;
+  const k = { id: uid(), name: name.trim(), items: S.rows.map(kitItemFromRow) }; PB.kits.push(k); openKits.add(k.id); afterKits("Preset saved");
+});
+$("kNew").addEventListener("click", () => { const name = prompt("Name for the new preset"); if (!name || !name.trim()) return; const k = { id: uid(), name: name.trim(), items: [] }; PB.kits.push(k); openKits.add(k.id); afterKits("Preset created"); });
+$("kReset").addEventListener("click", () => { if (confirm("Add the built-in presets back? Presets you made or changed are kept; built-in ones you deleted come back.")) { const names = new Set(PB.kits.map((k) => k.name)); defaultKits().forEach((k) => { if (!names.has(k.name)) PB.kits.push(k); }); afterKits("Built-in presets restored"); } });
 
 /* ================= the document ================= */
 function renderDoc() {
   const T = totals();
   const used = usedSections();
   const multi = used.length > 1;
+  const dens = S.meta.density || "auto";
+  $("doc").classList.toggle("compact", dens === "compact" || (dens === "auto" && S.rows.length > 18));
+  $("pageStyle").textContent = `@page{@bottom-left{content:"${cssStr(S.meta.docType + " " + docNumber() + (S.client.name ? " · " + S.client.name : ""))}";font:8pt Figtree,sans-serif;color:#5b6670}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Figtree,sans-serif;color:#5b6670}}`;
   const isQuote = S.meta.docType === "Quote";
   const c = S.client;
   const showSite = c.site && c.site.trim() !== c.billing.trim();
@@ -941,6 +1070,7 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
 
 PB = loadPB(); savePB();
 renderPrices();
+renderKits();
 changed(true);
 window.PIE = { get pricebook() { return PB; }, catalog, catalogAll, get state() { return S; }, set state(v) { S = normalize(v); changed(true); }, totals, docNumber, docTitle, fileStem, fromLovable, normalize };
 </script>
