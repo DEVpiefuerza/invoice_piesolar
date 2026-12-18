@@ -63,6 +63,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 .note{font-size:14px;color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
 .toast.on{opacity:1}
+.sync{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:-4px 0 10px;padding:8px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.sync .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--mut)}
+.sync .ok .dot{background:var(--grn)}.sync .bad .dot{background:var(--red)}.sync .busy .dot{background:var(--sun)}
 .pl summary{cursor:pointer;font-weight:600;padding:8px 0}
 .pl table{width:100%;border-collapse:collapse;margin-bottom:8px}
 .pl td{padding:3px 6px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:middle}
@@ -187,7 +190,13 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 
   <section class="panel pl" id="pricePanel">
     <h2>Price list <span class="hint">your default prices for every item in the drop lists</span></h2>
-    <p class="note" style="margin-bottom:6px">This is your master list. Change a price here and every item you add from now on uses it; jobs already started keep their prices. Open a section to <b>+ Add to job</b>, <b>Edit</b> or <b>Remove</b> an item, or add a new one at the bottom. It saves in this browser, so use Export / Import to carry it to your other computer or phone.</p>
+    <div class="sync" id="sync">
+      <span id="syncStatus" class="note"></span>
+      <span id="syncConnect" hidden><input type="password" id="syncKey" placeholder="sync passphrase" autocomplete="current-password" style="width:200px;display:inline-block"> <button class="btn" type="button" id="syncGo" style="min-height:36px;padding:0 14px;font-size:14px">Connect</button></span>
+      <button type="button" class="mini" id="syncNow" hidden>Sync now</button>
+      <button type="button" class="mini" id="syncForget" hidden>Disconnect this device</button>
+    </div>
+    <p class="note" style="margin-bottom:6px">This is your master list. Change a price here and every item you add from now on uses it; jobs already started keep their prices. Open a section to <b>+ Add to job</b>, <b>Edit</b> or <b>Remove</b> an item, or add a new one at the bottom. Once this device is connected, every change saves to piesolar.com and your other connected devices pick it up. Export / Import is a backup copy.</p>
     <div class="btns"><button class="btn alt" type="button" id="pExport">Export price list</button><label class="btn alt" style="margin:0">Import price list<input type="file" accept="application/json,.json" hidden id="pFile"></label><button class="btn alt" type="button" id="pReset">Reset all to built-in prices</button></div>
     <div id="prices"></div>
   </section>
@@ -402,7 +411,7 @@ function loadPB() {
   if (!pb.kits) pb.kits = defaultKits();
   return pb;
 }
-function savePB() { try { localStorage.setItem(PB_KEY, JSON.stringify({ app: "pie-solar-pricebook", v: 2, ...PB })); } catch {} }
+function savePB(fromServer) { try { localStorage.setItem(PB_KEY, JSON.stringify({ app: "pie-solar-pricebook", v: 2, ...PB })); } catch {} if (!fromServer) Sync.changed(); }
 const pkey = (sec, d) => sec + "|" + d;
 /* every item for a section, including removed built-ins (hidden: true) */
 function catalogAll(sec) {
@@ -945,6 +954,117 @@ $("kFromJob").addEventListener("click", () => {
 $("kNew").addEventListener("click", () => { const name = prompt("Name for the new preset"); if (!name || !name.trim()) return; const k = { id: uid(), name: name.trim(), items: [] }; PB.kits.push(k); openKits.add(k.id); afterKits("Preset created"); });
 $("kReset").addEventListener("click", () => { if (confirm("Add the built-in presets back? Presets you made or changed are kept; built-in ones you deleted come back.")) { const names = new Set(PB.kits.map((k) => k.name)); defaultKits().forEach((k) => { if (!names.has(k.name)) PB.kits.push(k); }); afterKits("Built-in presets restored"); } });
 
+/* ================= live sync with piesolar.com (api.php) ================= */
+const Sync = (() => {
+  const K = "pie-invoice-sync-key", R = "pie-invoice-sync-rev", D = "pie-invoice-sync-dirty", B = "pie-invoice-sync-base";
+  const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, String(v)); } catch {} } };
+  let state = "off", note = "", timer = null, busy = false, lastAt = null;
+  const key = () => ls.get(K) || "";
+  const rev = () => Number(ls.get(R) || 0);
+  const payload = () => ({ over: PB.over, added: PB.added, kits: PB.kits });
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const setBase = (d) => ls.set(B, JSON.stringify(d));
+  const getBase = () => { try { return JSON.parse(ls.get(B) || "null"); } catch { return null; } };
+  /* apply what this device changed since its last sync (base -> mine) on top of the server's copy */
+  function merge(base, mine, theirs) {
+    if (!base) return mine;
+    const out = clone(theirs); const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    new Set([...Object.keys(base.over || {}), ...Object.keys(mine.over || {})]).forEach((k) => {
+      if (!same(base.over?.[k], mine.over?.[k])) { if (mine.over?.[k] === undefined) delete out.over[k]; else out.over[k] = mine.over[k]; }
+    });
+    ["added", "kits"].forEach((list) => {
+      const b = new Map((base[list] || []).map((x) => [x.id, x])), m = new Map((mine[list] || []).map((x) => [x.id, x]));
+      new Set([...b.keys(), ...m.keys()]).forEach((id) => {
+        if (same(b.get(id), m.get(id))) return;
+        const i = out[list].findIndex((x) => x.id === id);
+        if (!m.has(id)) { if (i >= 0) out[list].splice(i, 1); }
+        else if (i >= 0) out[list][i] = m.get(id); else out[list].push(m.get(id));
+      });
+    });
+    return out;
+  }
+  async function call(method, body) {
+    const r = await fetch("api.php", { method, cache: "no-store", headers: { "X-Sync-Key": key(), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch {}
+    return { status: r.status, j };
+  }
+  function show() {
+    const el = $("syncStatus"); if (!el) return;
+    const cls = { ok: "ok", saving: "busy", off: "", bad: "bad", offline: "bad", setup: "bad" }[state] || "";
+    const msg = {
+      off: "Saved in this browser only. Connect to keep every device in sync.",
+      ok: `Synced with piesolar.com${lastAt ? " · " + lastAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}`,
+      saving: "Saving to piesolar.com…",
+      bad: "That passphrase wasn't accepted. Type it again.",
+      offline: "Can't reach piesolar.com right now. Changes are kept here and will sync when it's back.",
+      setup: "Sync isn't set up on the site yet (the INVOICE_SYNC_KEY secret is missing).",
+    }[state];
+    el.className = "note " + cls; el.innerHTML = `<span class="dot"></span>${esc(msg)}${note ? " " + esc(note) : ""}`;
+    $("syncConnect").hidden = !(state === "off" || state === "bad");
+    $("syncNow").hidden = !(state === "ok" || state === "offline");
+    $("syncForget").hidden = !key();
+  }
+  function set(st, n = "") { state = st; note = n; show(); }
+  function applyServer(j) {
+    if (j && j.data) { const m = migratePB(j.data); if (!m.kits) m.kits = PB.kits; PB = m; savePB(true); renderPrices(); renderKits(); keepPanelInPlace(() => { renderChips(); renderSections(); }); }
+    ls.set(R, j?.rev || 0); ls.set(D, null); if (j?.data) setBase(j.data);
+  }
+  function fail(st) { if (st === 401) set("bad"); else if (st === 503) set("setup"); else set("offline"); }
+  async function pull(quiet) {
+    if (!key() || busy) return;
+    if (ls.get(D)) return push();
+    busy = true;
+    try {
+      const { status, j } = await call("GET");
+      if (status !== 200) return fail(status);
+      if (!j.data) { busy = false; ls.set(R, j.rev || 0); await push(); return; } // first device to connect fills the server
+      if (j.rev !== rev() || !quiet) applyServer(j);
+      lastAt = new Date(); set("ok");
+    } catch { set("offline"); } finally { busy = false; }
+  }
+  async function push(tries = 0) {
+    if (!key()) return;
+    if (busy) { clearTimeout(timer); timer = setTimeout(push, 600); return; }
+    busy = true; set("saving");
+    try {
+      const sent = clone(payload());
+      const { status, j } = await call("POST", { baseRev: rev(), data: sent });
+      if (status === 200) { ls.set(R, j.rev); ls.set(D, null); setBase(sent); lastAt = new Date(); set("ok"); }
+      else if (status === 409 && j?.data && tries < 3) {
+        // another device saved first: combine both sets of changes, then save again
+        const merged = merge(getBase(), sent, j.data);
+        const m = migratePB(merged); if (!m.kits) m.kits = PB.kits; PB = m; savePB(true);
+        ls.set(R, j.rev); setBase(j.data); busy = false;
+        renderPrices(); renderKits(); keepPanelInPlace(() => { renderChips(); renderSections(); });
+        await push(tries + 1); return;
+      }
+      else if (status === 409) { applyServer(j); lastAt = new Date(); set("ok", "Another device saved at the same time; its version is showing."); }
+      else fail(status);
+    } catch { set("offline"); } finally { busy = false; }
+  }
+  return {
+    changed() { if (!key()) return; ls.set(D, "1"); clearTimeout(timer); timer = setTimeout(push, 700); },
+    async connect(k) {
+      ls.set(K, k); ls.set(R, null); ls.set(D, null); ls.set(B, null); busy = false; set("saving");
+      const local = PB; let res;
+      try { res = await call("GET"); } catch { return set("offline"); }
+      if (res.status !== 200) { if (res.status === 401) ls.set(K, null); return fail(res.status); }
+      if (res.j.data) {
+        applyServer(res.j); lastAt = new Date(); set("ok", "Loaded your list from piesolar.com.");
+        if (Object.keys(local.over).length + local.added.length) toast("Your list from piesolar.com replaced this browser's copy");
+      } else { ls.set(R, res.j.rev || 0); ls.set(D, "1"); await push(); }
+    },
+    forget() { ls.set(K, null); ls.set(R, null); ls.set(D, null); ls.set(B, null); set("off"); },
+    pull, show, start() { if (key()) { set("saving"); pull(false); } else set("off"); },
+  };
+})();
+$("syncGo").addEventListener("click", () => { const k = $("syncKey").value.trim(); if (!k) { $("syncKey").focus(); return; } $("syncKey").value = ""; Sync.connect(k); });
+$("syncKey").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("syncGo").click(); } });
+$("syncNow").addEventListener("click", () => Sync.pull(false));
+$("syncForget").addEventListener("click", () => { if (confirm("Disconnect this device? Your list stays in this browser but stops syncing.")) Sync.forget(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") Sync.pull(true); });
+setInterval(() => { if (document.visibilityState === "visible") Sync.pull(true); }, 60000);
+
 /* ================= the document ================= */
 function renderDoc() {
   const T = totals();
@@ -1068,11 +1188,12 @@ drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.ad
 drop.addEventListener("dragleave", () => drop.classList.remove("on"));
 drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("on"); openFile(e.dataTransfer.files[0]); });
 
-PB = loadPB(); savePB();
+PB = loadPB(); savePB(true);
 renderPrices();
 renderKits();
 changed(true);
-window.PIE = { get pricebook() { return PB; }, catalog, catalogAll, get state() { return S; }, set state(v) { S = normalize(v); changed(true); }, totals, docNumber, docTitle, fileStem, fromLovable, normalize };
+Sync.start();
+window.PIE = { Sync, get pricebook() { return PB; }, catalog, catalogAll, get state() { return S; }, set state(v) { S = normalize(v); changed(true); }, totals, docNumber, docTitle, fileStem, fromLovable, normalize };
 </script>
 </body>
 </html>

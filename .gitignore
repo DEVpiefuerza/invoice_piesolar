@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# written by the deploy workflow from the INVOICE_SYNC_KEY secret
+site/sync-config.php
+site/data/

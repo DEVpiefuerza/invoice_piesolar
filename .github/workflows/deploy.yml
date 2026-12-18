@@ -1,5 +1,5 @@
 # Uploads the invoice & quote builder (site/) to piesolar.com/tools/invoice/ on every push to main.
-# Needs repo secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD (the same cPanel FTP account as piesolar-site, rooted at public_html).
+# Needs repo secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, and INVOICE_SYNC_KEY (price-list sync passphrase) (the same cPanel FTP account as piesolar-site, rooted at public_html).
 # The Lovable app in src/ is left as it was and is not deployed by this workflow.
 name: Deploy to piesolar.com/tools/invoice
 on:
@@ -12,6 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Price-list sync: only a SHA-256 hash of the INVOICE_SYNC_KEY passphrase goes to the server.
+      - name: Write sync config
+        env:
+          KEY: ${{ secrets.INVOICE_SYNC_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then H=$(printf '%s' "$KEY" | sha256sum | cut -d' ' -f1); else H=""; echo "::warning::INVOICE_SYNC_KEY is not set; price-list sync stays off"; fi
+          printf "<?php\nreturn ['key_hash' => '%s'];\n" "$H" > site/sync-config.php
       - name: Upload over FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

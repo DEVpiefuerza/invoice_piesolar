@@ -1,10 +1,11 @@
 # Pie Solar invoice & quote builder
 
 **Live tool:** `site/index.html`, deployed to https://piesolar.com/tools/invoice/ by `.github/workflows/deploy.yml` on every push to `main` that touches `site/`.
-It needs three repository secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` (same cPanel FTP account as `piesolar-site`).
+It needs repository secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` (same cPanel FTP account as `piesolar-site`) and `INVOICE_SYNC_KEY`, the passphrase for price-list sync.
 
 - One self-contained page that uses the site's shared header and `/assets/style.css`, so it sits inside piesolar.com like the other tools.
 - Sections (Service & Panels, Circuits & Devices, Lighting, Cameras/Network, Solar PV, Ground Mount, Battery & Backup, Labor/Travel/Job Costs, Other), each with a drop list of saved items and prices (`DEFAULT_CATALOG` near the top of the script). Edit that list to change default items and prices.
+- Live sync: `site/api.php` stores the price list and presets in `~/pie-invoice-data/` on the host (last 30 versions in `history/`). Each device connects once with the INVOICE_SYNC_KEY passphrase; changes save automatically, other devices pick them up on focus and every minute, and edits made on two devices at once are merged.
 - Price list panel: the master list. Add any item to the job, edit its description, price or unit, remove it (built-ins can be restored), or add new items per section. Saved in the browser; Export / Import moves it between devices. Built-in defaults live in `DEFAULT_CATALOG`.
 - Presets (`DEFAULT_KITS`): bundles like Rough-in, Final trim, Solar install and Battery install that add many items at once, priced from the Price list. Editable: quantities, add/remove/reorder items, rename, duplicate, delete, or save a job's items as a new preset.
 - Long jobs switch to a compact layout automatically (over 18 lines), with page numbers and the document number in the page footer.
