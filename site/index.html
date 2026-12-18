@@ -66,7 +66,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 .pl summary{cursor:pointer;font-weight:600;padding:8px 0}
 .pl table{width:100%;border-collapse:collapse;margin-bottom:8px}
 .pl td{padding:3px 6px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:middle}
-.pl td.p{width:130px}.pl td.s{width:190px;font-size:13px;color:var(--mut)}
+.pl td.p{width:130px}.pl td.s{width:230px;font-size:13px;color:var(--mut)}
 .pl tr.chg td:first-child{font-weight:600}
 .mini{border:0;background:none;color:light-dark(var(--pur),#c9a6ee);font:600 13px "Figtree",sans-serif;cursor:pointer;padding:2px 0;text-decoration:underline}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}.btns .btn{min-height:38px;padding:0 14px;font-size:14px}
@@ -176,7 +176,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:60
 
   <section class="panel pl" id="pricePanel">
     <h2>Price list <span class="hint">your default prices for every item in the drop lists</span></h2>
-    <p class="note" style="margin-bottom:6px">Picking an item copies its price into the job; changing it in the job changes only that job. Changing it here changes the default for everything you add from now on. Jobs you've already started keep their prices. This list is saved in this browser, so use Export / Import to carry it to your other computer or phone.</p>
+    <p class="note" style="margin-bottom:6px">This is your master list. Change a price here and every item you add from now on uses it; jobs already started keep their prices. Open a section to <b>+ Add to job</b>, <b>Edit</b> or <b>Remove</b> an item, or add a new one at the bottom. It saves in this browser, so use Export / Import to carry it to your other computer or phone.</p>
     <div class="btns"><button class="btn alt" type="button" id="pExport">Export price list</button><label class="btn alt" style="margin:0">Import price list<input type="file" accept="application/json,.json" hidden id="pFile"></label><button class="btn alt" type="button" id="pReset">Reset all to built-in prices</button></div>
     <div id="prices"></div>
   </section>
@@ -367,24 +367,51 @@ const DEFAULT_CATALOG = {
 
 /* ================= price list (global defaults, saved in this browser) ================= */
 const PB_KEY = "pie-invoice-pricebook";
-let PB = loadPB();
-function loadPB() {
-  try { const j = JSON.parse(localStorage.getItem(PB_KEY) || "null"); if (j && j.prices) return { prices: j.prices || {}, added: Array.isArray(j.added) ? j.added : [] }; } catch {}
-  return { prices: {}, added: [] };
+let PB = { over: {}, added: [] }; // loaded at start-up, after the helpers exist
+/* PB.over[key] = { u?, d?, per?, hidden? } changes to a built-in item (key = section|built-in description)
+   PB.added = [{ id, section, d, u, per }] items you created */
+function migratePB(j) {
+  const over = j.over && typeof j.over === "object" ? j.over : {};
+  if (j.prices && typeof j.prices === "object") Object.entries(j.prices).forEach(([k, u]) => { over[k] = { ...(over[k] || {}), u }; }); // v1 files
+  const added = Array.isArray(j.added) ? j.added.filter((a) => a && SEC[a.section] && a.d).map((a) => ({ id: a.id || uid(), section: a.section, d: String(a.d), u: a.u ?? null, per: a.per || "" })) : [];
+  return { over, added };
 }
-function savePB() { try { localStorage.setItem(PB_KEY, JSON.stringify({ app: "pie-solar-pricebook", v: 1, ...PB })); } catch {} }
+function loadPB() {
+  try { const j = JSON.parse(localStorage.getItem(PB_KEY) || "null"); if (j && (j.over || j.prices || j.added)) return migratePB(j); } catch {}
+  return { over: {}, added: [] };
+}
+function savePB() { try { localStorage.setItem(PB_KEY, JSON.stringify({ app: "pie-solar-pricebook", v: 2, ...PB })); } catch {} }
 const pkey = (sec, d) => sec + "|" + d;
-function catalog(sec) {
-  const base = DEFAULT_CATALOG[sec].map((c) => { const k = pkey(sec, c.d); return !c.calc && k in PB.prices ? { ...c, u: PB.prices[k], def: c.u, changed: true } : { ...c, def: c.u }; });
-  const extra = PB.added.filter((a) => a.section === sec).map((a) => ({ d: a.d, u: a.u ?? null, per: a.per || "", q: 1, added: true }));
+/* every item for a section, including removed built-ins (hidden: true) */
+function catalogAll(sec) {
+  const base = DEFAULT_CATALOG[sec].map((c) => {
+    const key = pkey(sec, c.d), o = PB.over[key] || {};
+    const e = { ...c, key, defD: c.d, defU: c.u, defPer: c.per || "" };
+    if ("u" in o && !c.calc) e.u = o.u;
+    if (o.d) e.d = o.d;
+    if ("per" in o) e.per = o.per;
+    e.hidden = !!o.hidden;
+    e.changed = e.d !== c.d || (!c.calc && e.u !== c.u) || (e.per || "") !== (c.per || "");
+    return e;
+  });
+  const extra = PB.added.filter((a) => a.section === sec).map((a) => ({ d: a.d, u: a.u ?? null, per: a.per || "", q: 1, added: true, aid: a.id }));
   return base.concat(extra);
 }
+const catalog = (sec) => catalogAll(sec).filter((c) => !c.hidden);
 function listPrice(sec, d) { const c = catalog(sec).find((x) => x.d === d && !x.calc); return c ? c.u : undefined; }
+function setOver(key, patch) {
+  const o = { ...(PB.over[key] || {}), ...patch };
+  const [sec, ...rest] = key.split("|"); const def = DEFAULT_CATALOG[sec]?.find((c) => c.d === rest.join("|"));
+  if (def) { if (o.u === def.u) delete o.u; if (o.d === def.d || o.d === "") delete o.d; if ("per" in o && o.per === (def.per || "")) delete o.per; if (!o.hidden) delete o.hidden; }
+  if (Object.keys(o).length) PB.over[key] = o; else delete PB.over[key];
+}
 function setListPrice(sec, d, u) {
-  const added = PB.added.find((a) => a.section === sec && a.d === d);
-  if (added) added.u = u;
-  else { const def = DEFAULT_CATALOG[sec].find((c) => c.d === d); if (def && def.u === u) delete PB.prices[pkey(sec, d)]; else PB.prices[pkey(sec, d)] = u; }
+  const c = catalog(sec).find((x) => x.d === d && !x.calc); if (!c) return;
+  if (c.added) PB.added.find((a) => a.id === c.aid).u = u; else setOver(c.key, { u });
   savePB();
+}
+function rowFromCatalog(sec, c) {
+  return { id: uid(), section: sec, d: c.d, q: c.q ?? 1, u: c.calc ? null : c.u, per: c.per || "", calc: c.calc || "", watts: c.watts || 420, ppw: c.ppw || 3.25 };
 }
 
 const BATTERY_KWH = 9.04;
@@ -649,7 +676,7 @@ $("secs").addEventListener("change", (e) => {
   if (t.matches("select.pick") && t.value) {
     const k = t.dataset.sec;
     if (t.value === "custom") S.rows.push({ id: uid(), section: k, d: "", q: 1, u: null, per: "", calc: "", watts: 420, ppw: 3.25 });
-    else { const c = catalog(k)[+t.value]; S.rows.push({ id: uid(), section: k, d: c.d, q: c.q ?? 1, u: c.calc ? null : c.u, per: c.per || "", calc: c.calc || "", watts: c.watts || 420, ppw: c.ppw || 3.25 }); }
+    else S.rows.push(rowFromCatalog(k, catalog(k)[+t.value]));
     changed(true);
     const last = S.rows[S.rows.length - 1];
     requestAnimationFrame(() => document.querySelector(`[data-id="${last.id}"][data-f="${last.d ? (last.u == null && !last.calc ? "u" : "q") : "d"}"]`)?.focus());
@@ -676,7 +703,7 @@ $("secs").addEventListener("click", (e) => {
   if (t.dataset.del) { S.rows = S.rows.filter((r) => r.id !== t.dataset.del); changed(true); }
   if (t.dataset.addlist || t.dataset.setlist) {
     const r = S.rows.find((x) => x.id === (t.dataset.addlist || t.dataset.setlist)); if (!r) return;
-    if (t.dataset.addlist) { PB.added.push({ section: r.section, d: r.d.trim(), u: r.u, per: r.per || "" }); savePB(); toast("Added to your price list"); }
+    if (t.dataset.addlist) { PB.added.push({ id: uid(), section: r.section, d: r.d.trim(), u: r.u, per: r.per || "" }); savePB(); toast("Added to your price list"); }
     else { setListPrice(r.section, r.d, r.u); toast(`List price set to ${money(r.u)}`); }
     renderSections(); renderPrices();
   }
@@ -694,46 +721,103 @@ $("secs").addEventListener("click", (e) => {
 
 /* ================= price list panel ================= */
 const openPL = new Set();
+let editing = null; // "sec|index" of the item being edited
+const PER_HINT = "each";
+function plRow(sec, c, i) {
+  const id = `${sec}|${i}`;
+  const addBtn = `<button type="button" class="mini" data-pladd="${id}">+ Add to job</button>`;
+  if (editing === id) {
+    return `<tr class="chg"><td><input data-ed="d" value="${esc(c.d)}" aria-label="Description"></td>
+      <td class="p"><input data-ed="u" type="number" step="0.01" min="0" value="${c.u ?? ""}" placeholder="set price" ${c.calc ? "disabled" : ""} aria-label="Price"></td>
+      <td class="s"><input data-ed="per" value="${esc(c.per || "")}" placeholder="${PER_HINT}" style="width:70px" aria-label="Unit"> <button type="button" class="mini" data-plsave="${id}">Save</button> · <button type="button" class="mini" data-plcancel="1">Cancel</button>${!c.added && c.changed ? ` · <button type="button" class="mini" data-plreset="${id}">Back to built-in</button>` : ""}</td></tr>`;
+  }
+  const status = c.added ? "your item" : c.changed ? `built-in: ${c.d !== c.defD ? "renamed, " : ""}${c.calc ? "" : c.defU == null ? "no price" : money(c.defU)}` : c.u == null && !c.calc ? `<span class="warn">no price yet</span>` : "";
+  const price = c.calc
+    ? `<span class="hint">${c.calc === "battery" ? "$/kWh tiers below" : "watts × $/watt"}</span>`
+    : `<input type="number" step="0.01" min="0" data-plu="${id}" value="${c.u ?? ""}" placeholder="set price" aria-label="Price for ${esc(c.d)}">`;
+  return `<tr class="${c.changed || c.added ? "chg" : ""}"><td>${esc(c.d)}${c.per ? ` <span class="hint">per ${esc(c.per)}</span>` : ""}<div>${addBtn} · ${c.calc ? "" : `<button type="button" class="mini" data-pledit="${id}">Edit</button> · `}<button type="button" class="mini" data-plhide="${id}">Remove</button></div></td>
+    <td class="p">${price}</td><td class="s">${status}</td></tr>`;
+}
 function renderPrices() {
   $("prices").innerHTML = SECTIONS.map((s) => {
-    const items = catalog(s.key);
-    const nChg = items.filter((c) => c.changed || c.added).length;
-    return `<details data-pl="${s.key}"${openPL.has(s.key) ? " open" : ""}><summary>${esc(s.name)} <span class="hint">${items.length} items${nChg ? ` · ${nChg} yours` : ""}</span></summary><table>${items.map((c) => {
-      if (c.calc) return `<tr><td>${esc(c.d)}</td><td class="p"></td><td class="s">${c.calc === "battery" ? "priced by the $/kWh tiers below" : "priced by module watts × $/watt"}</td></tr>`;
-      const k = esc(c.d);
-      return `<tr class="${c.changed || c.added ? "chg" : ""}"><td>${esc(c.d)}${c.per ? ` <span class="hint">per ${esc(c.per)}</span>` : ""}</td>
-        <td class="p"><input type="number" step="0.01" min="0" data-plsec="${s.key}" data-pld="${k}" value="${c.u ?? ""}" placeholder="set price" aria-label="Price for ${k}"></td>
-        <td class="s">${c.added ? `your item · <button type="button" class="mini" data-pldel="${s.key}" data-pld="${k}">remove</button>` : c.changed ? `built-in ${c.def == null ? "no price" : money(c.def)} · <button type="button" class="mini" data-plreset="${s.key}" data-pld="${k}">reset</button>` : c.u == null ? `<span class="warn">no price yet</span>` : ""}</td></tr>`;
-    }).join("")}</table></details>`;
+    const all = catalogAll(s.key);
+    const vis = all.map((c, i) => [c, i]).filter(([c]) => !c.hidden);
+    const removed = all.map((c, i) => [c, i]).filter(([c]) => c.hidden);
+    const nMine = all.filter((c) => c.changed || c.added).length;
+    return `<details data-pl="${s.key}"${openPL.has(s.key) ? " open" : ""}><summary>${esc(s.name)} <span class="hint">${vis.length} items${nMine ? ` · ${nMine} yours` : ""}</span></summary>
+      <table>${vis.map(([c, i]) => plRow(s.key, c, i)).join("")}</table>
+      <div class="addline" style="margin:4px 0 6px"><input data-new="d" data-sec="${s.key}" placeholder="New ${esc(s.name)} item description" style="flex:3;min-width:220px">
+        <input data-new="u" data-sec="${s.key}" type="number" step="0.01" min="0" placeholder="price" style="flex:1;min-width:90px;max-width:130px">
+        <input data-new="per" data-sec="${s.key}" placeholder="per (${PER_HINT})" style="flex:1;min-width:80px;max-width:120px">
+        <button class="btn alt" type="button" data-newadd="${s.key}" style="min-height:38px;padding:0 14px;font-size:14px">Add to list</button></div>
+      ${removed.length ? `<p class="note" style="margin:0 0 8px">Removed: ${removed.map(([c, i]) => `${esc(c.d)} <button type="button" class="mini" data-plrestore="${s.key}|${i}">restore</button>`).join(" · ")}</p>` : ""}
+    </details>`;
   }).join("");
 }
+const plItem = (id) => { const [sec, i] = id.split("|"); return [sec, catalogAll(sec)[+i]]; };
+function afterPB(msg) { savePB(); renderPrices(); keepPanelInPlace(() => { renderChips(); renderSections(); }); if (msg) toast(msg); }
+function keepPanelInPlace(fn) { const el = $("pricePanel"); const before = el.getBoundingClientRect().top; fn(); window.scrollBy(0, el.getBoundingClientRect().top - before); }
+
 $("prices").addEventListener("toggle", (e) => { const k = e.target.dataset?.pl; if (k) e.target.open ? openPL.add(k) : openPL.delete(k); }, true);
 $("prices").addEventListener("input", (e) => {
-  const t = e.target; if (!t.dataset.plsec) return;
-  setListPrice(t.dataset.plsec, t.dataset.pld, t.value === "" ? null : num(t.value));
-  if (S.sections[t.dataset.plsec]) renderSections();
+  const t = e.target; if (!t.dataset.plu) return;
+  const [sec, c] = plItem(t.dataset.plu); const u = t.value === "" ? null : num(t.value);
+  if (c.added) PB.added.find((a) => a.id === c.aid).u = u; else setOver(c.key, { u });
+  savePB(); if (S.sections[sec]) keepPanelInPlace(renderSections);
 });
-$("prices").addEventListener("change", (e) => { if (e.target.dataset.plsec) renderPrices(); });
+$("prices").addEventListener("change", (e) => { if (e.target.dataset.plu) renderPrices(); });
+$("prices").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  if (e.target.dataset.ed) { e.preventDefault(); $("prices").querySelector("[data-plsave]")?.click(); }
+  if (e.target.dataset.new) { e.preventDefault(); $("prices").querySelector(`[data-newadd="${e.target.dataset.sec}"]`)?.click(); }
+});
 $("prices").addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
-  const sec = t.dataset.plreset || t.dataset.pldel, d = t.dataset.pld;
-  if (t.dataset.plreset) delete PB.prices[pkey(sec, d)];
-  if (t.dataset.pldel) PB.added = PB.added.filter((a) => !(a.section === sec && a.d === d));
-  savePB(); renderPrices(); renderSections();
+  const ds = t.dataset;
+  if (ds.pladd) {
+    const [sec, c] = plItem(ds.pladd);
+    S.rows.push(rowFromCatalog(sec, c)); if (!S.sections[sec]) S.sections[sec] = { style: "itemized", summary: "" };
+    keepPanelInPlace(() => changed(true)); toast(`Added to job: ${c.d}`);
+  }
+  if (ds.pledit) { editing = ds.pledit; renderPrices(); $("prices").querySelector('[data-ed="d"]')?.focus(); }
+  if (ds.plcancel) { editing = null; renderPrices(); }
+  if (ds.plsave) {
+    const [, c] = plItem(ds.plsave); const row = t.closest("tr");
+    const d = row.querySelector('[data-ed="d"]').value.trim(), uRaw = row.querySelector('[data-ed="u"]').value, per = row.querySelector('[data-ed="per"]').value.trim();
+    if (!d) { alert("The description can't be blank."); return; }
+    const u = c.calc ? undefined : uRaw === "" ? null : num(uRaw);
+    if (c.added) Object.assign(PB.added.find((a) => a.id === c.aid), { d, per, ...(u !== undefined ? { u } : {}) });
+    else setOver(c.key, { d, per, ...(u !== undefined ? { u } : {}) });
+    editing = null; afterPB("Item saved to your list");
+  }
+  if (ds.plreset) { const [, c] = plItem(ds.plreset); delete PB.over[c.key]; editing = null; afterPB("Back to the built-in item"); }
+  if (ds.plhide) {
+    const [, c] = plItem(ds.plhide);
+    if (!confirm(`Remove "${c.d}" from the list? Jobs that already have it keep it.`)) return;
+    if (c.added) PB.added = PB.added.filter((a) => a.id !== c.aid); else setOver(c.key, { hidden: true });
+    afterPB(c.added ? "Item deleted" : "Item removed (you can restore it below the list)");
+  }
+  if (ds.plrestore) { const [, c] = plItem(ds.plrestore); setOver(c.key, { hidden: false }); afterPB("Item restored"); }
+  if (ds.newadd) {
+    const sec = ds.newadd, wrap = t.closest(".addline");
+    const d = wrap.querySelector('[data-new="d"]').value.trim(), uRaw = wrap.querySelector('[data-new="u"]').value, per = wrap.querySelector('[data-new="per"]').value.trim();
+    if (!d) { wrap.querySelector('[data-new="d"]').focus(); return; }
+    if (catalog(sec).some((c) => c.d.toLowerCase() === d.toLowerCase())) { alert("That item is already in this list."); return; }
+    PB.added.push({ id: uid(), section: sec, d, u: uRaw === "" ? null : num(uRaw), per });
+    afterPB(`Added "${d}" to ${SEC[sec].name}`);
+    requestAnimationFrame(() => $("prices").querySelector(`[data-new="d"][data-sec="${sec}"]`)?.focus());
+  }
 });
 $("pExport").addEventListener("click", () => {
-  const out = { app: "pie-solar-pricebook", v: 1, savedAt: new Date().toISOString(), note: "Pie Solar price list: your changed prices and your own items. Open it in the invoice builder (Import price list) on another device.", prices: PB.prices, added: PB.added };
+  const out = { app: "pie-solar-pricebook", v: 2, savedAt: new Date().toISOString(), note: "Pie Solar price list: your price changes, edited or removed items, and your own items. Open it in the invoice builder (Import price list) on another device.", ...PB };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
   a.download = `Pie-Solar-price-list_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast("Saved " + a.download);
 });
-function importPB(j) {
-  PB = { prices: j.prices && typeof j.prices === "object" ? j.prices : {}, added: Array.isArray(j.added) ? j.added.filter((a) => a && SEC[a.section] && a.d) : [] };
-  savePB(); renderPrices(); renderSections(); toast("Price list loaded");
-}
+function importPB(j) { PB = migratePB(j); afterPB("Price list loaded"); }
 $("pFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) f.text().then((t) => { try { const j = JSON.parse(t); if (j.app === "pie-solar-pricebook") importPB(j); else alert("That isn't a price list file."); } catch { alert("That isn't a price list file."); } }); });
-$("pReset").addEventListener("click", () => { if (confirm("Put every price back to the built-in prices and remove your own items?")) { PB = { prices: {}, added: [] }; savePB(); renderPrices(); renderSections(); } });
+$("pReset").addEventListener("click", () => { if (confirm("Put every price back to the built-in prices and remove your own items?")) { PB = { over: {}, added: [] }; afterPB("Back to built-in prices"); } });
 
 /* ================= the document ================= */
 function renderDoc() {
@@ -855,9 +939,10 @@ drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.ad
 drop.addEventListener("dragleave", () => drop.classList.remove("on"));
 drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("on"); openFile(e.dataTransfer.files[0]); });
 
+PB = loadPB(); savePB();
 renderPrices();
 changed(true);
-window.PIE = { get pricebook() { return PB; }, catalog, get state() { return S; }, set state(v) { S = normalize(v); changed(true); }, totals, docNumber, docTitle, fileStem, fromLovable, normalize };
+window.PIE = { get pricebook() { return PB; }, catalog, catalogAll, get state() { return S; }, set state(v) { S = normalize(v); changed(true); }, totals, docNumber, docTitle, fileStem, fromLovable, normalize };
 </script>
 </body>
 </html>

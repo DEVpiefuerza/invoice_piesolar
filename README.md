@@ -5,7 +5,7 @@ It needs three repository secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` 
 
 - One self-contained page that uses the site's shared header and `/assets/style.css`, so it sits inside piesolar.com like the other tools.
 - Sections (Service & Panels, Circuits & Devices, Lighting, Cameras/Network, Solar PV, Ground Mount, Battery & Backup, Labor/Travel/Job Costs, Other), each with a drop list of saved items and prices (`DEFAULT_CATALOG` near the top of the script). Edit that list to change default items and prices.
-- Price list panel: change default prices (saved in the browser; Export / Import to move them between devices). Built-in defaults live in `DEFAULT_CATALOG`.
+- Price list panel: the master list. Add any item to the job, edit its description, price or unit, remove it (built-ins can be restored), or add new items per section. Saved in the browser; Export / Import moves it between devices. Built-in defaults live in `DEFAULT_CATALOG`.
 - Each section prints every item or one summary line. Items with no price print as "Included".
 - Numbers are built from the date and job address (`PIE-YYMMDD-house#`, `-2` for a second job the same day) unless typed in.
 - Job files save as `NUMBER_Type_Customer_Address.json` with a readable `summary` block at the top. Older Lovable blueprints open too.
